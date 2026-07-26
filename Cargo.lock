@@ -446,7 +446,7 @@ dependencies = [
 
 [[package]]
 name = "example-app"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "example-db",
  "vitrail-pg",
@@ -454,7 +454,7 @@ dependencies = [
 
 [[package]]
 name = "example-db"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "chrono",
  "vitrail-pg",
@@ -2132,7 +2132,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vitrail-core"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "chrono",
  "heck",
@@ -2140,7 +2140,7 @@ dependencies = [
 
 [[package]]
 name = "vitrail-d1"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "chrono",
  "clap",
@@ -2165,7 +2165,7 @@ dependencies = [
 
 [[package]]
 name = "vitrail-d1-core"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "chrono",
  "futures-util",
@@ -2186,7 +2186,7 @@ dependencies = [
 
 [[package]]
 name = "vitrail-d1-macros"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2236,7 +2236,7 @@ dependencies = [
 
 [[package]]
 name = "vitrail-macros-core"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2247,7 +2247,7 @@ dependencies = [
 
 [[package]]
 name = "vitrail-pg"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "chrono",
  "clap",
@@ -2260,7 +2260,7 @@ dependencies = [
 
 [[package]]
 name = "vitrail-pg-core"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "chrono",
  "futures-util",
@@ -2274,7 +2274,7 @@ dependencies = [
 
 [[package]]
 name = "vitrail-pg-macros"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "chrono",
  "proc-macro2",
@@ -2288,7 +2288,7 @@ dependencies = [
 
 [[package]]
 name = "vitrail-sqlite"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "chrono",
  "clap",
@@ -2300,7 +2300,7 @@ dependencies = [
 
 [[package]]
 name = "vitrail-sqlite-core"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "chrono",
  "futures-util",
@@ -2312,7 +2312,7 @@ dependencies = [
 
 [[package]]
 name = "vitrail-sqlite-dialect"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "chrono",
  "serde_json",
@@ -2321,7 +2321,7 @@ dependencies = [
 
 [[package]]
 name = "vitrail-sqlite-macros"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "chrono",
  "proc-macro2",
