@@ -36,3 +36,7 @@ path = "../examples/pg/custom_string_types.rs"
 [[example]]
 name = "pg_transaction"
 path = "../examples/pg/transaction.rs"
+
+[[example]]
+name = "pg_composite_unique"
+path = "../examples/pg/composite_unique.rs"

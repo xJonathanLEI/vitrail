@@ -182,9 +182,24 @@ jobs:
         run: |
           cargo nextest run
 
+      - name: "Run SQLite examples"
+        run: |
+          cargo run -p vitrail-sqlite --example sqlite_query_ad_hoc
+          cargo run -p vitrail-sqlite --example sqlite_query_model_first
+          cargo run -p vitrail-sqlite --example sqlite_custom_string_types
+          cargo run -p vitrail-sqlite --example sqlite_transaction
+          cargo run -p vitrail-sqlite --example sqlite_composite_unique
+
       - name: "Check D1 WebAssembly targets"
         run: |
-          cargo check -p vitrail-d1 -p vitrail-d1-worker-example --target wasm32-unknown-unknown
+          cargo check \
+            -p vitrail-d1 \
+            -p vitrail-d1-query-ad-hoc-example \
+            -p vitrail-d1-query-model-first-example \
+            -p vitrail-d1-custom-string-types-example \
+            -p vitrail-d1-batch-example \
+            -p vitrail-d1-session-example \
+            --target wasm32-unknown-unknown
 
       - name: "Run local D1 integration tests"
         run: |

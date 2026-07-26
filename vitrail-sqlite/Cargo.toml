@@ -19,5 +19,25 @@ vitrail-sqlite-macros.workspace = true
 tokio.workspace = true
 
 [[example]]
+name = "sqlite_query_ad_hoc"
+path = "../examples/sqlite/query_ad_hoc.rs"
+
+[[example]]
+name = "sqlite_query_model_first"
+path = "../examples/sqlite/query_model_first.rs"
+
+[[example]]
+name = "sqlite_custom_string_types"
+path = "../examples/sqlite/custom_string_types.rs"
+
+[[example]]
+name = "sqlite_transaction"
+path = "../examples/sqlite/transaction.rs"
+
+[[example]]
+name = "sqlite_composite_unique"
+path = "../examples/sqlite/composite_unique.rs"
+
+[[example]]
 name = "sqlite_migration_cli"
 path = "../examples/sqlite/migration_cli.rs"

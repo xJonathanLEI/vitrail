@@ -2155,6 +2155,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vitrail-d1-batch-example"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "vitrail-d1",
+ "worker",
+]
+
+[[package]]
 name = "vitrail-d1-core"
 version = "0.0.12"
 dependencies = [
@@ -2163,6 +2172,15 @@ dependencies = [
  "serde",
  "serde_json",
  "vitrail-sqlite-dialect",
+ "worker",
+]
+
+[[package]]
+name = "vitrail-d1-custom-string-types-example"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "vitrail-d1",
  "worker",
 ]
 
@@ -2180,19 +2198,37 @@ dependencies = [
 ]
 
 [[package]]
-name = "vitrail-d1-test-worker"
+name = "vitrail-d1-query-ad-hoc-example"
 version = "0.0.0"
 dependencies = [
- "chrono",
  "serde_json",
  "vitrail-d1",
  "worker",
 ]
 
 [[package]]
-name = "vitrail-d1-worker-example"
+name = "vitrail-d1-query-model-first-example"
 version = "0.0.0"
 dependencies = [
+ "serde_json",
+ "vitrail-d1",
+ "worker",
+]
+
+[[package]]
+name = "vitrail-d1-session-example"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "vitrail-d1",
+ "worker",
+]
+
+[[package]]
+name = "vitrail-d1-test-worker"
+version = "0.0.0"
+dependencies = [
+ "chrono",
  "serde_json",
  "vitrail-d1",
  "worker",

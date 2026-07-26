@@ -1,0 +1,13 @@
+[package]
+name = "vitrail-d1-custom-string-types-example"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+serde_json.workspace = true
+vitrail-d1.workspace = true
+worker.workspace = true
