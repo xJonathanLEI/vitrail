@@ -1,7 +1,7 @@
 use serde_json::{Value as JsonValue, json};
 use vitrail_d1::{
-    DeleteMany, InsertInput, InsertResult, QueryVariables, SessionConstraint, UpdateData,
-    UpdateMany, delete, insert, query, update,
+    DeleteMany, InsertInput, InsertResult, Query, QueryFilter, QueryFilterValue, QueryModel,
+    QueryVariables, SessionConstraint, UpdateData, UpdateMany, delete, insert, query, update,
 };
 use vitrail_d1::{Error as VitrailError, QueryResult, StringValueType, VitrailClient, schema};
 use worker::{
@@ -144,6 +144,36 @@ struct PostWithAuthor {
     title: String,
     #[vitrail(include)]
     author: AuthorSummary,
+}
+
+#[derive(QueryResult)]
+#[vitrail(
+    schema = crate::d1_test_schema::Schema,
+    model = post,
+    variables = QueryVariables,
+    order_by(id = asc)
+)]
+struct OrderedPostId {
+    id: i64,
+}
+
+#[derive(QueryVariables)]
+struct OrderedBounds {
+    min_id: i64,
+    max_id: i64,
+}
+
+#[derive(QueryResult)]
+#[vitrail(
+    schema = crate::d1_test_schema::Schema,
+    model = post,
+    variables = OrderedBounds,
+    where(id = gte(min_id)),
+    order_by(id = asc)
+)]
+struct PostInRange {
+    #[vitrail(where(lt = max_id))]
+    id: i64,
 }
 
 #[derive(Clone, Debug, QueryVariables)]
@@ -352,6 +382,7 @@ pub async fn fetch(request: Request, env: Env, _context: Context) -> WorkerResul
         "/__test/setup" => setup_test_schema(&env).await,
         "/__test/crud" => run_crud_probe(&env).await,
         "/__test/query-coverage" => run_query_coverage_probe(&env).await,
+        "/__test/ordered-filters" => run_ordered_filters_probe(&env).await,
         "/__test/direct-decode-error" => run_direct_decode_error_probe(&env).await,
         "/__test/sessions" => run_session_probe(&env).await,
         "/__test/atomic-batches" => run_atomic_batch_probe(&env).await,
@@ -858,6 +889,270 @@ INSERT INTO "wide_child" ("id", "parent_id", {}) VALUES ({wide_child_id}, {wide_
         "wideParentId": wide_parent.id.to_string(),
         "wideChildId": wide_child.id.to_string(),
         "wideJsonInsertCount": json_insert_count,
+    }))
+}
+
+async fn run_ordered_filters_probe(env: &Env) -> WorkerResult<Response> {
+    let database = env.d1("DB")?;
+    // Author 1 has separate rows satisfying each bound, but no row in the range.
+    database
+        .exec(
+            r#"INSERT INTO "author" ("id", "name") VALUES (1, 'split'), (2, 'inside'), (3, 'empty');
+INSERT INTO "post" ("id", "title", "author_id") VALUES (17, 'original', 1), (18, 'original', 2), (64, 'original', 2), (65, 'original', 1);"#,
+        )
+        .await?;
+    let client = VitrailClient::new(database);
+
+    let mut runtime_boundaries = serde_json::Map::new();
+    for (name, operator, bound) in [
+        (
+            "lt",
+            QueryFilter::lt as fn(&'static str, QueryFilterValue) -> QueryFilter,
+            18_i64,
+        ),
+        ("lte", QueryFilter::lte, 18),
+        ("gt", QueryFilter::gt, 64),
+        ("gte", QueryFilter::gte, 64),
+    ] {
+        let mut selection = OrderedPostId::selection();
+        selection.filter = Some(operator("id", QueryFilterValue::variable("bound")));
+        let rows = client
+            .find_many(
+                Query::<d1_test_schema::Schema, OrderedPostId>::with_selection_and_variables(
+                    selection,
+                    QueryVariables::from_values(vec![("bound", bound.into())]),
+                ),
+            )
+            .await
+            .map_err(worker_error)?;
+        runtime_boundaries.insert(
+            name.to_owned(),
+            json!(
+                rows.iter()
+                    .map(|row| row.id.to_string())
+                    .collect::<Vec<_>>()
+            ),
+        );
+    }
+
+    macro_rules! post_ids {
+        ($(where: $filter:tt,)? $(limit: $limit:expr,)?) => {
+            client
+                .find_many(query! {
+                    crate::d1_test_schema,
+                    post {
+                        select: { id: true },
+                        $(where: $filter,)?
+                        order_by: [{ id: asc }],
+                        $(limit: $limit,)?
+                    }
+                })
+                .await
+                .map_err(worker_error)?
+                .iter()
+                .map(|row| row.id.to_string())
+                .collect::<Vec<_>>()
+        };
+    }
+    macro_rules! post_states {
+        () => {
+            client
+                .find_many(query! {
+                    crate::d1_test_schema,
+                    post {
+                        select: { id: true, title: true },
+                        order_by: [{ id: asc }],
+                    }
+                })
+                .await
+                .map_err(worker_error)?
+                .into_iter()
+                .map(|row| (row.id.to_string(), row.title))
+                .collect::<Vec<_>>()
+        };
+    }
+
+    let helper_boundaries = json!({
+        "lt": post_ids!(where: { id: { lt: 18_i64 } },),
+        "lte": post_ids!(where: { id: { lte: 18_i64 } },),
+        "gt": post_ids!(where: { id: { gt: 64_i64 } },),
+        "gte": post_ids!(where: { id: { gte: 64_i64 } },),
+        "range": post_ids!(where: { id: { gte: 18_i64, lt: 65_i64 } },),
+        "exclusiveRange": post_ids!(where: { id: { gt: 17_i64, lte: 64_i64 } },),
+    });
+    let derived = client
+        .find_many(d1_test_schema::query_with_variables::<PostInRange>(
+            OrderedBounds {
+                min_id: 18,
+                max_id: 65,
+            },
+        ))
+        .await
+        .map_err(worker_error)?;
+    let keyset = post_ids!(where: { id: { gt: 18_i64 } }, limit: 1_i64,);
+
+    let min_id = 18_i64;
+    let max_id = 65_i64;
+    let authors = client
+        .find_many(query! {
+            crate::d1_test_schema,
+            author {
+                select: { id: true },
+                where: { posts: { id: { gte: min_id, lt: max_id } } },
+                order_by: [{ id: asc }],
+            }
+        })
+        .await
+        .map_err(worker_error)?;
+    let nested = client
+        .find_many(query! {
+            crate::d1_test_schema,
+            author {
+                select: { id: true },
+                include: {
+                    posts: {
+                        select: { id: true },
+                        where: { id: { gte: min_id, lt: max_id } },
+                        order_by: [{ id: asc }],
+                    },
+                },
+                order_by: [{ id: asc }],
+            }
+        })
+        .await
+        .map_err(worker_error)?;
+
+    let update = update! {
+        crate::d1_test_schema,
+        post {
+            data: { title: "range-updated".to_owned() },
+            where: { id: { gte: min_id, lt: max_id } },
+        }
+    };
+    let update_sql = update.to_sql().map_err(worker_error)?;
+    let updated = client.update_many(update).await.map_err(worker_error)?;
+    let after_update = post_states!();
+    let nested_update = update! {
+        crate::d1_test_schema,
+        post {
+            data: { title: "nested-updated".to_owned() },
+            where: { author: { posts: { id: { gte: min_id, lt: max_id } } } },
+        }
+    };
+    let nested_update_sql = nested_update.to_sql().map_err(worker_error)?;
+    let nested_updated = client
+        .update_many(nested_update)
+        .await
+        .map_err(worker_error)?;
+    let after_nested_update = post_states!();
+    let nested_delete = delete! {
+        crate::d1_test_schema,
+        post { where: { author: { posts: { id: { gte: min_id, lt: max_id } } } } }
+    };
+    let nested_delete_sql = nested_delete.to_sql().map_err(worker_error)?;
+    let deleted = client
+        .delete_many(nested_delete)
+        .await
+        .map_err(worker_error)?;
+    let remaining = post_ids!();
+
+    client
+        .delete_many(delete! { crate::d1_test_schema, post {} })
+        .await
+        .map_err(worker_error)?;
+    // Adjacent integers above 2^53 test exact transport; the final pair also
+    // distinguishes numeric comparison from lexicographic text comparison.
+    let first = 9_007_199_254_740_993_i64;
+    let digit_boundary = 10_000_000_000_000_000_i64;
+    for id in [
+        first,
+        first + 1,
+        first + 2,
+        digit_boundary - 1,
+        digit_boundary,
+    ] {
+        client
+            .insert(insert! {
+                crate::d1_test_schema,
+                post {
+                    data: { id: id, title: "large-original".to_owned(), author_id: 2_i64 },
+                    select: { id: true },
+                }
+            })
+            .await
+            .map_err(worker_error)?;
+    }
+    // The Worker SDK decodes last_row_id metadata as i64, even for updates and
+    // deletes. Keep that unrelated metadata small without changing any post ID.
+    client
+        .insert(insert! {
+            crate::d1_test_schema,
+            author { data: { id: 4_i64, name: "metadata-anchor".to_owned() } }
+        })
+        .await
+        .map_err(worker_error)?;
+    let large_range = post_ids!(where: { id: { gte: first, lt: first + 2 } },);
+    let large_keyset = post_ids!(where: { id: { gt: first } }, limit: 1_i64,);
+    let numeric_range = post_ids!(
+        where: { id: { gte: digit_boundary - 1, lte: digit_boundary } },
+    );
+    let large_derived = client
+        .find_many(d1_test_schema::query_with_variables::<PostInRange>(
+            OrderedBounds {
+                min_id: first,
+                max_id: first + 2,
+            },
+        ))
+        .await
+        .map_err(worker_error)?;
+    let large_updated = client
+        .update_many(update! {
+            crate::d1_test_schema,
+            post {
+                data: { title: "large-updated".to_owned() },
+                where: { id: { gt: first, lte: first + 1 } },
+            }
+        })
+        .await
+        .map_err(worker_error)?;
+    let large_after_update = post_states!();
+    let large_deleted = client
+        .delete_many(delete! {
+            crate::d1_test_schema,
+            post { where: { id: { gte: first, lt: first + 2 } } }
+        })
+        .await
+        .map_err(worker_error)?;
+    let large_remaining = post_ids!();
+
+    Response::from_json(&json!({
+        "ok": true,
+        "runtimeBoundaries": runtime_boundaries,
+        "helperBoundaries": helper_boundaries,
+        "derivedRange": derived.iter().map(|row| row.id.to_string()).collect::<Vec<_>>(),
+        "keyset": keyset,
+        "authorsInRange": authors.iter().map(|row| row.id.to_string()).collect::<Vec<_>>(),
+        "nested": nested.iter().map(|row| (
+            row.id.to_string(),
+            row.posts.iter().map(|post| post.id.to_string()).collect::<Vec<_>>(),
+        )).collect::<Vec<_>>(),
+        "updateSql": update_sql,
+        "updatedCount": updated,
+        "afterUpdate": after_update,
+        "nestedUpdateSql": nested_update_sql,
+        "nestedUpdatedCount": nested_updated,
+        "afterNestedUpdate": after_nested_update,
+        "nestedDeleteSql": nested_delete_sql,
+        "deletedCount": deleted,
+        "remaining": remaining,
+        "largeRange": large_range,
+        "largeKeyset": large_keyset,
+        "numericRange": numeric_range,
+        "largeDerivedRange": large_derived.iter().map(|row| row.id.to_string()).collect::<Vec<_>>(),
+        "largeUpdatedCount": large_updated,
+        "largeAfterUpdate": large_after_update,
+        "largeDeletedCount": large_deleted,
+        "largeRemaining": large_remaining,
     }))
 }
 

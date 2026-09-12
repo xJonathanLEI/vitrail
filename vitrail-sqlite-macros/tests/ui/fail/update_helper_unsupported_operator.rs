@@ -30,7 +30,7 @@ fn main() {
             },
             where: {
                 published: {
-                    gt: false
+                    contains: false
                 },
             },
         }

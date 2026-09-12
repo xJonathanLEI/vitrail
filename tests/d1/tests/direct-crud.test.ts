@@ -51,6 +51,125 @@ interface DecodeFailureResponse {
 	error: string;
 }
 
+interface OrderedFiltersResponse {
+	ok: boolean;
+	runtimeBoundaries: Record<"lt" | "lte" | "gt" | "gte", string[]>;
+	helperBoundaries: OrderedFiltersResponse["runtimeBoundaries"] & {
+		range: string[];
+		exclusiveRange: string[];
+	};
+	derivedRange: string[];
+	keyset: string[];
+	authorsInRange: string[];
+	nested: [string, string[]][];
+	updateSql: string;
+	updatedCount: number;
+	afterUpdate: [string, string][];
+	nestedUpdateSql: string;
+	nestedUpdatedCount: number;
+	afterNestedUpdate: [string, string][];
+	nestedDeleteSql: string;
+	deletedCount: number;
+	remaining: string[];
+	largeRange: string[];
+	largeKeyset: string[];
+	numericRange: string[];
+	largeDerivedRange: string[];
+	largeUpdatedCount: number;
+	largeAfterUpdate: [string, string][];
+	largeDeletedCount: number;
+	largeRemaining: string[];
+}
+
+test("ordered filters execute exact boundaries, grouped relation ranges, and mutations on D1", async ({
+	miniflare,
+}) => {
+	await resetDatabase(miniflare);
+	const result = await fetchJson<OrderedFiltersResponse>(
+		miniflare,
+		"/__test/ordered-filters",
+		{ method: "POST" },
+	);
+
+	assert.equal(result.ok, true);
+	const boundaries = {
+		lt: ["17"],
+		lte: ["17", "18"],
+		gt: ["65"],
+		gte: ["64", "65"],
+	};
+	assert.deepEqual(result.runtimeBoundaries, boundaries);
+	assert.deepEqual(result.helperBoundaries, {
+		...boundaries,
+		range: ["18", "64"],
+		exclusiveRange: ["18", "64"],
+	});
+	assert.deepEqual(result.derivedRange, ["18", "64"]);
+	assert.deepEqual(result.keyset, ["64"]);
+	assert.deepEqual(result.authorsInRange, ["2"]);
+	assert.deepEqual(result.nested, [
+		["1", []],
+		["2", ["18", "64"]],
+		["3", []],
+	]);
+	assert.equal(
+		result.updateSql,
+		'UPDATE "post" AS "t0" SET "title" = ?1 WHERE ("t0"."id" >= CAST(?2 AS INTEGER) AND "t0"."id" < CAST(?3 AS INTEGER))',
+	);
+	assert.equal(result.updatedCount, 2);
+	assert.deepEqual(result.afterUpdate, [
+		["17", "original"],
+		["18", "range-updated"],
+		["64", "range-updated"],
+		["65", "original"],
+	]);
+	assert.equal(result.nestedUpdateSql.match(/EXISTS/g)?.length, 2);
+	assert.ok(result.nestedUpdateSql.includes('SET "title" = ?1'));
+	assert.ok(
+		result.nestedUpdateSql.includes(
+			'("t2"."id" >= CAST(?2 AS INTEGER) AND "t2"."id" < CAST(?3 AS INTEGER))',
+		),
+	);
+	assert.equal(result.nestedUpdatedCount, 2);
+	assert.deepEqual(result.afterNestedUpdate, [
+		["17", "original"],
+		["18", "nested-updated"],
+		["64", "nested-updated"],
+		["65", "original"],
+	]);
+	assert.equal(result.nestedDeleteSql.match(/EXISTS/g)?.length, 2);
+	assert.ok(
+		result.nestedDeleteSql.includes(
+			'("t2"."id" >= CAST(?1 AS INTEGER) AND "t2"."id" < CAST(?2 AS INTEGER))',
+		),
+	);
+	assert.equal(result.deletedCount, 2);
+	assert.deepEqual(result.remaining, ["17", "65"]);
+	const first = "9007199254740993";
+	const second = "9007199254740994";
+	const third = "9007199254740995";
+	const beforeDigitBoundary = "9999999999999999";
+	const digitBoundary = "10000000000000000";
+	assert.deepEqual(result.largeRange, [first, second]);
+	assert.deepEqual(result.largeDerivedRange, [first, second]);
+	assert.deepEqual(result.largeKeyset, [second]);
+	assert.deepEqual(result.numericRange, [beforeDigitBoundary, digitBoundary]);
+	assert.equal(result.largeUpdatedCount, 1);
+	assert.deepEqual(result.largeAfterUpdate, [
+		[first, "large-original"],
+		[second, "large-updated"],
+		[third, "large-original"],
+		[beforeDigitBoundary, "large-original"],
+		[digitBoundary, "large-original"],
+	]);
+	assert.equal(result.largeDeletedCount, 2);
+	assert.deepEqual(result.largeRemaining, [
+		third,
+		beforeDigitBoundary,
+		digitBoundary,
+	]);
+});
+
 test("direct D1 operations cover scalar transport, relations, query features, limits, and safe decoding", async ({
 	miniflare,
 }) => {

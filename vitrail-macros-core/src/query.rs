@@ -163,10 +163,11 @@ impl QueryResultDerive {
         let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
         if (self.fields.iter().any(|field| {
-            matches!(
-                field.filter,
-                Some(QueryResultFieldFilter::Eq { .. } | QueryResultFieldFilter::Ne { .. })
-            )
+            field
+                .filter
+                .as_ref()
+                .and_then(QueryResultFieldFilter::variable)
+                .is_some()
         }) || root_filters
             .iter()
             .any(|filter| filter.variable().is_some())
@@ -180,7 +181,7 @@ impl QueryResultDerive {
         {
             return Err(Error::new(
                 ident.span(),
-                "query filters using `eq(...)`, `in(...)`, `not(...)`, `skip = ...`, or `limit = ...` require `#[vitrail(variables = YourVariablesType)]`",
+                "variable-backed query filters (`eq`, `in`, `not`, `lt`, `lte`, `gt`, `gte`) and pagination (`skip`, `limit`) require `#[vitrail(variables = YourVariablesType)]`",
             ));
         }
 
@@ -257,7 +258,11 @@ impl QueryResultDerive {
                 match filter {
                     QueryResultFieldFilter::Eq { .. }
                     | QueryResultFieldFilter::In { .. }
-                    | QueryResultFieldFilter::Ne { .. } => None,
+                    | QueryResultFieldFilter::Ne { .. }
+                    | QueryResultFieldFilter::Lt { .. }
+                    | QueryResultFieldFilter::Lte { .. }
+                    | QueryResultFieldFilter::Gt { .. }
+                    | QueryResultFieldFilter::Gte { .. } => None,
                     QueryResultFieldFilter::IsNull => Some(quote! {
                         #runtime_path::QueryFilter::is_null(#field_name)
                     }),
@@ -300,6 +305,30 @@ impl QueryResultDerive {
                     Some(match filter {
                         QueryResultFieldFilter::Eq { variable } => quote! {
                             #runtime_path::QueryFilter::eq(
+                                #field_name,
+                                #runtime_path::QueryFilterValue::variable(stringify!(#variable)),
+                            )
+                        },
+                        QueryResultFieldFilter::Lt { variable } => quote! {
+                            #runtime_path::QueryFilter::lt(
+                                #field_name,
+                                #runtime_path::QueryFilterValue::variable(stringify!(#variable)),
+                            )
+                        },
+                        QueryResultFieldFilter::Lte { variable } => quote! {
+                            #runtime_path::QueryFilter::lte(
+                                #field_name,
+                                #runtime_path::QueryFilterValue::variable(stringify!(#variable)),
+                            )
+                        },
+                        QueryResultFieldFilter::Gt { variable } => quote! {
+                            #runtime_path::QueryFilter::gt(
+                                #field_name,
+                                #runtime_path::QueryFilterValue::variable(stringify!(#variable)),
+                            )
+                        },
+                        QueryResultFieldFilter::Gte { variable } => quote! {
+                            #runtime_path::QueryFilter::gte(
                                 #field_name,
                                 #runtime_path::QueryFilterValue::variable(stringify!(#variable)),
                             )
@@ -488,6 +517,18 @@ impl QueryResultDerive {
                             QueryResultFieldFilter::Ne { variable } => quote! {
                                 #query_filter_type_assert_macro!(#field_ident, not, &__vitrail_variables.#variable);
                             },
+                            QueryResultFieldFilter::Lt { variable } => quote! {
+                                #query_filter_type_assert_macro!(#field_ident, lt, &__vitrail_variables.#variable);
+                            },
+                            QueryResultFieldFilter::Lte { variable } => quote! {
+                                #query_filter_type_assert_macro!(#field_ident, lte, &__vitrail_variables.#variable);
+                            },
+                            QueryResultFieldFilter::Gt { variable } => quote! {
+                                #query_filter_type_assert_macro!(#field_ident, gt, &__vitrail_variables.#variable);
+                            },
+                            QueryResultFieldFilter::Gte { variable } => quote! {
+                                #query_filter_type_assert_macro!(#field_ident, gte, &__vitrail_variables.#variable);
+                            },
                             QueryResultFieldFilter::IsNull
                             | QueryResultFieldFilter::IsNotNull => quote! {},
                         }))
@@ -504,15 +545,11 @@ impl QueryResultDerive {
                 .filter_map(RootFilter::variable)
                 .collect::<Vec<_>>();
 
-            validations.extend(scalar_fields.iter().filter_map(|field| {
-                let filter = field.filter.as_ref()?;
-                match filter {
-                    QueryResultFieldFilter::Eq { variable }
-                    | QueryResultFieldFilter::In { variable }
-                    | QueryResultFieldFilter::Ne { variable } => Some(variable),
-                    QueryResultFieldFilter::IsNull | QueryResultFieldFilter::IsNotNull => None,
-                }
-            }));
+            validations.extend(
+                scalar_fields
+                    .iter()
+                    .filter_map(|field| field.filter.as_ref()?.variable()),
+            );
 
             let pagination_validations = [root_skip.as_ref(), root_limit.as_ref()]
                 .into_iter()
@@ -667,8 +704,27 @@ enum QueryResultFieldFilter {
     Eq { variable: Ident },
     In { variable: Ident },
     Ne { variable: Ident },
+    Lt { variable: Ident },
+    Lte { variable: Ident },
+    Gt { variable: Ident },
+    Gte { variable: Ident },
     IsNull,
     IsNotNull,
+}
+
+impl QueryResultFieldFilter {
+    fn variable(&self) -> Option<&Ident> {
+        match self {
+            Self::Eq { variable }
+            | Self::In { variable }
+            | Self::Ne { variable }
+            | Self::Lt { variable }
+            | Self::Lte { variable }
+            | Self::Gt { variable }
+            | Self::Gte { variable } => Some(variable),
+            Self::IsNull | Self::IsNotNull => None,
+        }
+    }
 }
 
 impl QueryResultField {
@@ -701,7 +757,7 @@ impl QueryResultField {
                     parenthesized!(content in meta.input);
                     let operator = content.call(Ident::parse_any)?;
 
-                    filter = if operator == "eq" {
+                    filter = if matches!(operator.to_string().as_str(), "eq" | "in" | "lt" | "lte" | "gt" | "gte") {
                         content.parse::<Token![=]>()?;
                         let variable = content.call(Ident::parse_any)?;
 
@@ -712,19 +768,15 @@ impl QueryResultField {
                             ));
                         }
 
-                        Some(QueryResultFieldFilter::Eq { variable })
-                    } else if operator == "in" {
-                        content.parse::<Token![=]>()?;
-                        let variable = content.call(Ident::parse_any)?;
-
-                        if !content.is_empty() {
-                            return Err(Error::new(
-                                content.span(),
-                                "unexpected tokens in `where(...)`",
-                            ));
-                        }
-
-                        Some(QueryResultFieldFilter::In { variable })
+                        Some(match operator.to_string().as_str() {
+                            "eq" => QueryResultFieldFilter::Eq { variable },
+                            "in" => QueryResultFieldFilter::In { variable },
+                            "lt" => QueryResultFieldFilter::Lt { variable },
+                            "lte" => QueryResultFieldFilter::Lte { variable },
+                            "gt" => QueryResultFieldFilter::Gt { variable },
+                            "gte" => QueryResultFieldFilter::Gte { variable },
+                            _ => unreachable!(),
+                        })
                     } else if operator == "null" {
                         if !content.is_empty() {
                             return Err(Error::new(
@@ -761,7 +813,7 @@ impl QueryResultField {
                     } else {
                         return Err(Error::new(
                             operator.span(),
-                            "unsupported `where` operator; only `eq`, `in`, `null`, and `not(...)` are currently supported",
+                            "unsupported `where` operator; expected `eq`, `in`, `lt`, `lte`, `gt`, `gte`, `null`, or `not(...)`",
                         ));
                     };
 

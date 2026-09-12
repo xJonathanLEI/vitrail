@@ -1,0 +1,277 @@
+error[E0277]: the trait bound `&str: __VitrailQueryFilterEqType_helper_range_error_schema_user_age` is not satisfied
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_range_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | |_^ the trait `__VitrailQueryFilterEqType_helper_range_error_schema_user_age` is not implemented for `&str`
+...
+24 |       let _ = query! {
+   |  _____________-
+25 | |         crate::helper_range_error_schema,
+26 | |         user { select: { id: true }, where: { age: { gte: min_age, lt: wrong } } }
+27 | |     };
+   | |_____- in this macro invocation
+   |
+help: the following other types implement trait `__VitrailQueryFilterEqType_helper_range_error_schema_user_age`
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_range_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | | ^
+   | | |
+   | |_`&i64`
+   |   `i64`
+note: required by a bound in `main::{closure#1}::__vitrail_assert_filter_value_type`
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:8:10
+   |
+ 8 |       name helper_range_error_schema
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__vitrail_assert_filter_value_type`
+...
+24 |       let _ = query! {
+   |  _____________-
+25 | |         crate::helper_range_error_schema,
+26 | |         user { select: { id: true }, where: { age: { gte: min_age, lt: wrong } } }
+27 | |     };
+   | |_____- in this macro invocation
+   = note: this error originates in the macro `helper_range_error_schema::__vitrail_assert_query_filter_value_type_helper_range_error_schema_user` which comes from the expansion of the macro `query` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `&str: __VitrailUpdateFilterEqType_helper_range_error_schema_user_age` is not satisfied
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_range_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | |_^ the trait `__VitrailUpdateFilterEqType_helper_range_error_schema_user_age` is not implemented for `&str`
+...
+28 |       let _ = update! {
+   |  _____________-
+29 | |         crate::helper_range_error_schema,
+30 | |         user { data: { age: 21_i64 }, where: { age: { gte: min_age, lt: wrong } } }
+31 | |     };
+   | |_____- in this macro invocation
+   |
+help: the following other types implement trait `__VitrailUpdateFilterEqType_helper_range_error_schema_user_age`
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_range_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | | ^
+   | | |
+   | |_`&i64`
+   |   `i64`
+note: required by a bound in `main::__vitrail_assert_filter_value_type`
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:8:10
+   |
+ 8 |       name helper_range_error_schema
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__vitrail_assert_filter_value_type`
+...
+28 |       let _ = update! {
+   |  _____________-
+29 | |         crate::helper_range_error_schema,
+30 | |         user { data: { age: 21_i64 }, where: { age: { gte: min_age, lt: wrong } } }
+31 | |     };
+   | |_____- in this macro invocation
+   = note: this error originates in the macro `helper_range_error_schema::__vitrail_assert_update_filter_value_type_helper_range_error_schema_user` which comes from the expansion of the macro `update` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `&str: __VitrailDeleteFilterEqType_helper_range_error_schema_user_age` is not satisfied
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_range_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | |_^ the trait `__VitrailDeleteFilterEqType_helper_range_error_schema_user_age` is not implemented for `&str`
+...
+32 |       let _ = delete! {
+   |  _____________-
+33 | |         crate::helper_range_error_schema,
+34 | |         user { where: { age: { gte: min_age, lt: wrong } } }
+35 | |     };
+   | |_____- in this macro invocation
+   |
+help: the following other types implement trait `__VitrailDeleteFilterEqType_helper_range_error_schema_user_age`
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_range_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | | ^
+   | | |
+   | |_`&i64`
+   |   `i64`
+note: required by a bound in `main::__vitrail_assert_filter_value_type`
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:8:10
+   |
+ 8 |       name helper_range_error_schema
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__vitrail_assert_filter_value_type`
+...
+32 |       let _ = delete! {
+   |  _____________-
+33 | |         crate::helper_range_error_schema,
+34 | |         user { where: { age: { gte: min_age, lt: wrong } } }
+35 | |     };
+   | |_____- in this macro invocation
+   = note: this error originates in the macro `helper_range_error_schema::__vitrail_assert_delete_filter_value_type_helper_range_error_schema_user` which comes from the expansion of the macro `delete` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Vec<i64>: __VitrailQueryFilterEqType_helper_range_error_schema_user_age` is not satisfied
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_range_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | |_^ the trait `__VitrailQueryFilterEqType_helper_range_error_schema_user_age` is not implemented for `Vec<i64>`
+...
+38 |       let _ = query! {
+   |  _____________-
+39 | |         crate::helper_range_error_schema,
+40 | |         post {
+41 | |             select: { id: true },
+...  |
+44 | |     };
+   | |_____- in this macro invocation
+   |
+help: the following other types implement trait `__VitrailQueryFilterEqType_helper_range_error_schema_user_age`
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_range_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | | ^
+   | | |
+   | |_`&i64`
+   |   `i64`
+note: required by a bound in `main::{closure#0}::__vitrail_assert_filter_value_type`
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:8:10
+   |
+ 8 |       name helper_range_error_schema
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__vitrail_assert_filter_value_type`
+...
+38 |       let _ = query! {
+   |  _____________-
+39 | |         crate::helper_range_error_schema,
+40 | |         post {
+41 | |             select: { id: true },
+...  |
+44 | |     };
+   | |_____- in this macro invocation
+   = note: this error originates in the macro `helper_range_error_schema::__vitrail_assert_query_filter_value_type_helper_range_error_schema_user` which comes from the expansion of the macro `query` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Vec<i64>: __VitrailUpdateFilterEqType_helper_range_error_schema_user_age` is not satisfied
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_range_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | |_^ the trait `__VitrailUpdateFilterEqType_helper_range_error_schema_user_age` is not implemented for `Vec<i64>`
+...
+45 |       let _ = update! {
+   |  _____________-
+46 | |         crate::helper_range_error_schema,
+47 | |         post {
+48 | |             data: { author_id: 1_i64 },
+...  |
+51 | |     };
+   | |_____- in this macro invocation
+   |
+help: the following other types implement trait `__VitrailUpdateFilterEqType_helper_range_error_schema_user_age`
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_range_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | | ^
+   | | |
+   | |_`&i64`
+   |   `i64`
+note: required by a bound in `main::__vitrail_assert_filter_value_type`
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:8:10
+   |
+ 8 |       name helper_range_error_schema
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__vitrail_assert_filter_value_type`
+...
+45 |       let _ = update! {
+   |  _____________-
+46 | |         crate::helper_range_error_schema,
+47 | |         post {
+48 | |             data: { author_id: 1_i64 },
+...  |
+51 | |     };
+   | |_____- in this macro invocation
+   = note: this error originates in the macro `helper_range_error_schema::__vitrail_assert_update_filter_value_type_helper_range_error_schema_user` which comes from the expansion of the macro `update` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Vec<i64>: __VitrailDeleteFilterEqType_helper_range_error_schema_user_age` is not satisfied
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_range_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | |_^ the trait `__VitrailDeleteFilterEqType_helper_range_error_schema_user_age` is not implemented for `Vec<i64>`
+...
+52 |       let _ = delete! {
+   |  _____________-
+53 | |         crate::helper_range_error_schema,
+54 | |         post { where: { author: { age: { gt: min_age, lte: vec![65_i64] } } } }
+55 | |     };
+   | |_____- in this macro invocation
+   |
+help: the following other types implement trait `__VitrailDeleteFilterEqType_helper_range_error_schema_user_age`
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_range_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | | ^
+   | | |
+   | |_`&i64`
+   |   `i64`
+note: required by a bound in `main::__vitrail_assert_filter_value_type`
+  --> tests/ui/fail/ordered_helper_range_wrong_types.rs:8:10
+   |
+ 8 |       name helper_range_error_schema
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__vitrail_assert_filter_value_type`
+...
+52 |       let _ = delete! {
+   |  _____________-
+53 | |         crate::helper_range_error_schema,
+54 | |         post { where: { author: { age: { gt: min_age, lte: vec![65_i64] } } } }
+55 | |     };
+   | |_____- in this macro invocation
+   = note: this error originates in the macro `helper_range_error_schema::__vitrail_assert_delete_filter_value_type_helper_range_error_schema_user` which comes from the expansion of the macro `delete` (in Nightly builds, run with -Z macro-backtrace for more info)

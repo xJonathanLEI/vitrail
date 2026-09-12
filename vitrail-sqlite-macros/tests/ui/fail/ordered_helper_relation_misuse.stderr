@@ -1,0 +1,79 @@
+error: relation field `posts` in query helper for model `user` cannot use scalar operator `gte`; provide a nested filter object instead
+  --> tests/ui/fail/ordered_helper_relation_misuse.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_relation_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | |_^
+...
+35 |       let _ = query! {
+   |  _____________-
+36 | |         crate::helper_relation_error_schema,
+37 | |         user { select: { id: true }, where: { posts: { gte: bound, lt: 65_i64 } } }
+38 | |     };
+   | |_____- in this macro invocation
+   |
+   = note: this error originates in the macro `helper_relation_error_schema::__vitrail_query_where_field_filter_helper_relation_error_schema_user` which comes from the expansion of the macro `query` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: relation field `author` in delete helper for model `post` cannot use scalar operator `gt`; provide a nested filter object instead
+  --> tests/ui/fail/ordered_helper_relation_misuse.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_relation_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | |_^
+...
+31 |       let _ = delete! {
+   |  _____________-
+32 | |         crate::helper_relation_error_schema,
+33 | |         post { where: { author: { gt: bound } } }
+34 | |     };
+   | |_____- in this macro invocation
+   |
+   = note: this error originates in the macro `helper_relation_error_schema::__vitrail_delete_where_field_filter_helper_relation_error_schema_post` which comes from the expansion of the macro `delete` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: relation field `author` in update helper for model `post` cannot use scalar operator `lte`; provide a nested filter object instead
+  --> tests/ui/fail/ordered_helper_relation_misuse.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_relation_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | |_^
+...
+27 |       let _ = update! {
+   |  _____________-
+28 | |         crate::helper_relation_error_schema,
+29 | |         post { data: { author_id: 1_i64 }, where: { author: { lte: bound } } }
+30 | |     };
+   | |_____- in this macro invocation
+   |
+   = note: this error originates in the macro `helper_relation_error_schema::__vitrail_update_where_field_filter_helper_relation_error_schema_post` which comes from the expansion of the macro `update` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: relation field `author` in query helper for model `post` cannot use scalar operator `lt`; provide a nested filter object instead
+  --> tests/ui/fail/ordered_helper_relation_misuse.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_relation_error_schema
+ 9 | |     model user {
+10 | |         id    Int @id
+...  |
+19 | | }
+   | |_^
+...
+23 |       let _ = query! {
+   |  _____________-
+24 | |         crate::helper_relation_error_schema,
+25 | |         post { select: { id: true }, where: { author: { lt: bound } } }
+26 | |     };
+   | |_____- in this macro invocation
+   |
+   = note: this error originates in the macro `helper_relation_error_schema::__vitrail_query_where_field_filter_helper_relation_error_schema_post` which comes from the expansion of the macro `query` (in Nightly builds, run with -Z macro-backtrace for more info)

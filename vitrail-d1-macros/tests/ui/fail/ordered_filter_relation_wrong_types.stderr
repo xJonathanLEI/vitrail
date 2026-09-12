@@ -1,0 +1,147 @@
+error[E0277]: the trait bound `&std::string::String: __VitrailQueryFilterEqType_ordered_filter_schema_user_age` is not satisfied
+  --> tests/ui/fail/ordered_filter_relation_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name ordered_filter_schema
+ 9 | |     model user {
+10 | |         id    Int    @id
+...  |
+19 | | }
+   | |_^ the trait `__VitrailQueryFilterEqType_ordered_filter_schema_user_age` is not implemented for `&std::string::String`
+...
+34 |   #[derive(QueryResult)]
+   |            ----------- in this derive macro expansion
+   |
+help: the following other types implement trait `__VitrailQueryFilterEqType_ordered_filter_schema_user_age`
+  --> tests/ui/fail/ordered_filter_relation_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name ordered_filter_schema
+ 9 | |     model user {
+10 | |         id    Int    @id
+...  |
+19 | | }
+   | | ^
+   | | |
+   | |_`&i64`
+   |   `i64`
+note: required by a bound in `RelationQuery::__vitrail_validate_query::__vitrail_assert_filter_value_type`
+  --> tests/ui/fail/ordered_filter_relation_wrong_types.rs:8:10
+   |
+ 8 |     name ordered_filter_schema
+   |          ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__vitrail_assert_filter_value_type`
+...
+34 | #[derive(QueryResult)]
+   |          ----------- in this derive macro expansion
+   = note: this error originates in the macro `ordered_filter_schema::__vitrail_assert_query_filter_value_type_ordered_filter_schema_user` which comes from the expansion of the derive macro `QueryResult` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `&std::string::String: __VitrailUpdateFilterEqType_ordered_filter_schema_user_age` is not satisfied
+  --> tests/ui/fail/ordered_filter_relation_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name ordered_filter_schema
+ 9 | |     model user {
+10 | |         id    Int    @id
+...  |
+19 | | }
+   | |_^ the trait `__VitrailUpdateFilterEqType_ordered_filter_schema_user_age` is not implemented for `&std::string::String`
+...
+44 |   #[derive(UpdateMany)]
+   |            ---------- in this derive macro expansion
+   |
+help: the following other types implement trait `__VitrailUpdateFilterEqType_ordered_filter_schema_user_age`
+  --> tests/ui/fail/ordered_filter_relation_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name ordered_filter_schema
+ 9 | |     model user {
+10 | |         id    Int    @id
+...  |
+19 | | }
+   | | ^
+   | | |
+   | |_`&i64`
+   |   `i64`
+note: required by a bound in `RelationUpdate::__vitrail_validate_update_many::__vitrail_assert_filter_value_type`
+  --> tests/ui/fail/ordered_filter_relation_wrong_types.rs:8:10
+   |
+ 8 |     name ordered_filter_schema
+   |          ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__vitrail_assert_filter_value_type`
+...
+44 | #[derive(UpdateMany)]
+   |          ---------- in this derive macro expansion
+   = note: this error originates in the macro `ordered_filter_schema::__vitrail_assert_update_filter_value_type_ordered_filter_schema_user` which comes from the expansion of the derive macro `UpdateMany` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `&std::string::String: __VitrailDeleteFilterEqType_ordered_filter_schema_user_age` is not satisfied
+  --> tests/ui/fail/ordered_filter_relation_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name ordered_filter_schema
+ 9 | |     model user {
+10 | |         id    Int    @id
+...  |
+19 | | }
+   | |_^ the trait `__VitrailDeleteFilterEqType_ordered_filter_schema_user_age` is not implemented for `&std::string::String`
+...
+51 |   #[derive(DeleteMany)]
+   |            ---------- in this derive macro expansion
+   |
+help: the following other types implement trait `__VitrailDeleteFilterEqType_ordered_filter_schema_user_age`
+  --> tests/ui/fail/ordered_filter_relation_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name ordered_filter_schema
+ 9 | |     model user {
+10 | |         id    Int    @id
+...  |
+19 | | }
+   | | ^
+   | | |
+   | |_`&i64`
+   |   `i64`
+note: required by a bound in `RelationDelete::__vitrail_validate_delete_many::__vitrail_assert_filter_value_type`
+  --> tests/ui/fail/ordered_filter_relation_wrong_types.rs:8:10
+   |
+ 8 |     name ordered_filter_schema
+   |          ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__vitrail_assert_filter_value_type`
+...
+51 | #[derive(DeleteMany)]
+   |          ---------- in this derive macro expansion
+   = note: this error originates in the macro `ordered_filter_schema::__vitrail_assert_delete_filter_value_type_ordered_filter_schema_user` which comes from the expansion of the derive macro `DeleteMany` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `&Vec<i64>: __VitrailQueryFilterEqType_ordered_filter_schema_user_age` is not satisfied
+  --> tests/ui/fail/ordered_filter_relation_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name ordered_filter_schema
+ 9 | |     model user {
+10 | |         id    Int    @id
+...  |
+19 | | }
+   | |_^ the trait `__VitrailQueryFilterEqType_ordered_filter_schema_user_age` is not implemented for `&Vec<i64>`
+...
+58 |   #[derive(QueryResult)]
+   |            ----------- in this derive macro expansion
+   |
+help: the following other types implement trait `__VitrailQueryFilterEqType_ordered_filter_schema_user_age`
+  --> tests/ui/fail/ordered_filter_relation_wrong_types.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name ordered_filter_schema
+ 9 | |     model user {
+10 | |         id    Int    @id
+...  |
+19 | | }
+   | | ^
+   | | |
+   | |_`&i64`
+   |   `i64`
+note: required by a bound in `ListOperand::__vitrail_validate_query::__vitrail_assert_filter_value_type`
+  --> tests/ui/fail/ordered_filter_relation_wrong_types.rs:8:10
+   |
+ 8 |     name ordered_filter_schema
+   |          ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__vitrail_assert_filter_value_type`
+...
+58 | #[derive(QueryResult)]
+   |          ----------- in this derive macro expansion
+   = note: this error originates in the macro `crate::ordered_filter_schema::__vitrail_assert_query_filter_value_type_ordered_filter_schema_user` which comes from the expansion of the derive macro `QueryResult` (in Nightly builds, run with -Z macro-backtrace for more info)

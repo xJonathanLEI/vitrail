@@ -27,6 +27,10 @@ mod migrator;
 mod query;
 pub(crate) use query::sqlite_query_schema as query_schema;
 
+#[path = "sqlite/ordered_filters.rs"]
+mod ordered_filters;
+pub(crate) use ordered_filters::sqlite_ordered_schema as ordered_schema;
+
 #[path = "sqlite/statements.rs"]
 mod statements;
 pub(crate) use statements::sqlite_compound_statements_schema as compound_statements_schema;

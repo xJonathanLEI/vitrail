@@ -1,4 +1,4 @@
-error: update filters using `eq(...)`, `in(...)`, or `not(...)` require `#[vitrail(variables = YourVariablesType)]`
+error: variable-backed update filters (`eq`, `in`, `not`, `lt`, `lte`, `gt`, `gte`) require `#[vitrail(variables = YourVariablesType)]`
   --> tests/ui/fail/update_in_without_variables.rs:28:8
    |
 28 | struct PublishPostsByIds;

@@ -13,6 +13,10 @@ enum ScalarFilter {
     Eq { variable: Ident },
     In { variable: Ident },
     Ne { variable: Ident },
+    Lt { variable: Ident },
+    Lte { variable: Ident },
+    Gt { variable: Ident },
+    Gte { variable: Ident },
     IsNull,
     IsNotNull,
 }
@@ -36,6 +40,30 @@ impl RootFilter {
             },
             ScalarFilter::Ne { variable } => quote! {
                 #runtime_path::QueryFilter::ne(
+                    stringify!(#final_field),
+                    #runtime_path::QueryFilterValue::variable(stringify!(#variable)),
+                )
+            },
+            ScalarFilter::Lt { variable } => quote! {
+                #runtime_path::QueryFilter::lt(
+                    stringify!(#final_field),
+                    #runtime_path::QueryFilterValue::variable(stringify!(#variable)),
+                )
+            },
+            ScalarFilter::Lte { variable } => quote! {
+                #runtime_path::QueryFilter::lte(
+                    stringify!(#final_field),
+                    #runtime_path::QueryFilterValue::variable(stringify!(#variable)),
+                )
+            },
+            ScalarFilter::Gt { variable } => quote! {
+                #runtime_path::QueryFilter::gt(
+                    stringify!(#final_field),
+                    #runtime_path::QueryFilterValue::variable(stringify!(#variable)),
+                )
+            },
+            ScalarFilter::Gte { variable } => quote! {
+                #runtime_path::QueryFilter::gte(
                     stringify!(#final_field),
                     #runtime_path::QueryFilterValue::variable(stringify!(#variable)),
                 )
@@ -83,6 +111,18 @@ impl RootFilter {
             ScalarFilter::Ne { variable } => Some(quote! {
                 #where_filter_value_assert_macro!(#(#segments).*, not, &__vitrail_variables.#variable);
             }),
+            ScalarFilter::Lt { variable } => Some(quote! {
+                #where_filter_value_assert_macro!(#(#segments).*, lt, &__vitrail_variables.#variable);
+            }),
+            ScalarFilter::Lte { variable } => Some(quote! {
+                #where_filter_value_assert_macro!(#(#segments).*, lte, &__vitrail_variables.#variable);
+            }),
+            ScalarFilter::Gt { variable } => Some(quote! {
+                #where_filter_value_assert_macro!(#(#segments).*, gt, &__vitrail_variables.#variable);
+            }),
+            ScalarFilter::Gte { variable } => Some(quote! {
+                #where_filter_value_assert_macro!(#(#segments).*, gte, &__vitrail_variables.#variable);
+            }),
             ScalarFilter::IsNull | ScalarFilter::IsNotNull => None,
         }
     }
@@ -91,7 +131,11 @@ impl RootFilter {
         match &self.filter {
             ScalarFilter::Eq { variable }
             | ScalarFilter::In { variable }
-            | ScalarFilter::Ne { variable } => Some(variable),
+            | ScalarFilter::Ne { variable }
+            | ScalarFilter::Lt { variable }
+            | ScalarFilter::Lte { variable }
+            | ScalarFilter::Gt { variable }
+            | ScalarFilter::Gte { variable } => Some(variable),
             ScalarFilter::IsNull | ScalarFilter::IsNotNull => None,
         }
     }
@@ -109,7 +153,10 @@ impl Parse for RootFilter {
         input.parse::<Token![=]>()?;
         let operator = input.call(Ident::parse_any)?;
 
-        let filter = if operator == "eq" {
+        let filter = if matches!(
+            operator.to_string().as_str(),
+            "eq" | "in" | "lt" | "lte" | "gt" | "gte"
+        ) {
             let operator_args;
             parenthesized!(operator_args in input);
             let variable = operator_args.call(Ident::parse_any)?;
@@ -117,24 +164,19 @@ impl Parse for RootFilter {
             if !operator_args.is_empty() {
                 return Err(Error::new(
                     operator_args.span(),
-                    "unexpected tokens in `where(... = eq(...))`",
+                    format!("unexpected tokens in `where(... = {operator}(...))`"),
                 ));
             }
 
-            ScalarFilter::Eq { variable }
-        } else if operator == "in" {
-            let operator_args;
-            parenthesized!(operator_args in input);
-            let variable = operator_args.call(Ident::parse_any)?;
-
-            if !operator_args.is_empty() {
-                return Err(Error::new(
-                    operator_args.span(),
-                    "unexpected tokens in `where(... = in(...))`",
-                ));
+            match operator.to_string().as_str() {
+                "eq" => ScalarFilter::Eq { variable },
+                "in" => ScalarFilter::In { variable },
+                "lt" => ScalarFilter::Lt { variable },
+                "lte" => ScalarFilter::Lte { variable },
+                "gt" => ScalarFilter::Gt { variable },
+                "gte" => ScalarFilter::Gte { variable },
+                _ => unreachable!(),
             }
-
-            ScalarFilter::In { variable }
         } else if operator == "null" {
             ScalarFilter::IsNull
         } else if operator == "not" {
@@ -157,7 +199,7 @@ impl Parse for RootFilter {
         } else {
             return Err(Error::new(
                 operator.span(),
-                "unsupported `where` operator; only `eq`, `in`, `null`, and `not(...)` are currently supported",
+                "unsupported `where` operator; expected `eq`, `in`, `lt`, `lte`, `gt`, `gte`, `null`, or `not(...)`",
             ));
         };
 

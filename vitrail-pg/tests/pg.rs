@@ -35,6 +35,10 @@ mod migrator;
 mod query;
 pub(crate) use query::pg_query_schema as query_schema;
 
+#[path = "pg/ordered_filters.rs"]
+mod ordered_filters;
+pub(crate) use ordered_filters::pg_ordered_schema as ordered_schema;
+
 #[path = "pg/statements.rs"]
 mod statements;
 pub(crate) use statements::pg_compound_statements_schema as compound_statements_schema;

@@ -73,7 +73,12 @@ pub(crate) fn compile_filter_sql<'a>(
             "NOT ({})",
             compile_filter_sql(builder, model, filter, table_alias)?
         )),
-        QueryFilter::Eq { field, value } | QueryFilter::Ne { field, value } => {
+        QueryFilter::Eq { field, value }
+        | QueryFilter::Ne { field, value }
+        | QueryFilter::Lt { field, value }
+        | QueryFilter::Lte { field, value }
+        | QueryFilter::Gt { field, value }
+        | QueryFilter::Gte { field, value } => {
             let field = model.field_named(field).ok_or_else(|| {
                 schema_error(format!(
                     "unknown field `{}.{}` in {} filter",
@@ -95,7 +100,26 @@ pub(crate) fn compile_filter_sql<'a>(
                 }
             };
 
+            let (operator, ordered) = match filter {
+                QueryFilter::Eq { .. } => ("=", false),
+                QueryFilter::Ne { .. } => ("<>", false),
+                QueryFilter::Lt { .. } => ("<", true),
+                QueryFilter::Lte { .. } => ("<=", true),
+                QueryFilter::Gt { .. } => (">", true),
+                QueryFilter::Gte { .. } => (">=", true),
+                _ => unreachable!("handled by outer match"),
+            };
+
             let binding = resolve_filter_value(builder.variables(), value)?;
+            if ordered && matches!(binding, QueryVariableValue::Null) {
+                return Err(schema_error(format!(
+                    "{} `{operator}` filter for field `{}.{}` requires a non-null scalar value",
+                    builder.operation_name(),
+                    model.name(),
+                    field.name()
+                )));
+            }
+
             if !query_value_matches_field(&binding, field) {
                 return Err(schema_error(format!(
                     "filter value for field `{}.{}` is incompatible with schema type `{}`",
@@ -115,29 +139,16 @@ pub(crate) fn compile_filter_sql<'a>(
                         quoted_ident(field.name())
                     ))
                 }
-                QueryFilter::Eq { .. } => {
+                _ => {
                     let placeholder = builder.push_filter_binding(binding, scalar)?;
                     let column_sql = format!("\"{table_alias}\".{}", quoted_ident(field.name()));
                     Ok(format!(
-                        "{} = {}",
+                        "{} {operator} {placeholder}",
                         builder
                             .capabilities()
                             .stored_column_expr(&column_sql, scalar),
-                        placeholder
                     ))
                 }
-                QueryFilter::Ne { .. } => {
-                    let placeholder = builder.push_filter_binding(binding, scalar)?;
-                    let column_sql = format!("\"{table_alias}\".{}", quoted_ident(field.name()));
-                    Ok(format!(
-                        "{} <> {}",
-                        builder
-                            .capabilities()
-                            .stored_column_expr(&column_sql, scalar),
-                        placeholder
-                    ))
-                }
-                _ => unreachable!("handled by outer match"),
             }
         }
         QueryFilter::In { field, values } => {

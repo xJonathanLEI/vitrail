@@ -1,0 +1,119 @@
+error: unsupported `where` operator `contains` for scalar field `age` in delete helper for model `user`; supported operators are `eq`, `in`, `not`, `lt`, `lte`, `gt`, and `gte`
+  --> tests/ui/fail/ordered_helper_malformed.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_syntax_error_schema
+ 9 | |     model user {
+10 | |         id  Int @id
+...  |
+13 | | }
+   | |_^
+...
+36 |       let _ = delete! {
+   |  _____________-
+37 | |         crate::helper_syntax_error_schema,
+38 | |         user { where: { age: { lt: 65_i64, contains: 10_i64 + 8 } } }
+39 | |     };
+   | |_____- in this macro invocation
+   |
+   = note: this error originates in the macro `helper_syntax_error_schema::__vitrail_delete_where_field_filter_helper_syntax_error_schema_user` which comes from the expansion of the macro `delete` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: unsupported `where` operator `between` for scalar field `age` in update helper for model `user`; supported operators are `eq`, `in`, `not`, `lt`, `lte`, `gt`, and `gte`
+  --> tests/ui/fail/ordered_helper_malformed.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_syntax_error_schema
+ 9 | |     model user {
+10 | |         id  Int @id
+...  |
+13 | | }
+   | |_^
+...
+32 |       let _ = update! {
+   |  _____________-
+33 | |         crate::helper_syntax_error_schema,
+34 | |         user { data: { age: 21_i64 }, where: { age: { gte: 18_i64, between: [18_i64, 65] } } }
+35 | |     };
+   | |_____- in this macro invocation
+   |
+   = note: this error originates in the macro `helper_syntax_error_schema::__vitrail_update_where_field_filter_helper_syntax_error_schema_user` which comes from the expansion of the macro `update` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: malformed filter for scalar field `age` in query helper for model `user`; expected `null` or a non-empty object of `eq`, `in`, `not`, `lt`, `lte`, `gt`, or `gte` operands
+  --> tests/ui/fail/ordered_helper_malformed.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_syntax_error_schema
+ 9 | |     model user {
+10 | |         id  Int @id
+...  |
+13 | | }
+   | |_^
+...
+28 |       let _ = query! {
+   |  _____________-
+29 | |         crate::helper_syntax_error_schema,
+30 | |         user { select: { id: true }, where: { age: 18_i64 } }
+31 | |     };
+   | |_____- in this macro invocation
+   |
+   = note: this error originates in the macro `helper_syntax_error_schema::__vitrail_query_where_field_filter_helper_syntax_error_schema_user` which comes from the expansion of the macro `query` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: malformed filter for scalar field `age` in delete helper for model `user`; expected `null` or a non-empty object of `eq`, `in`, `not`, `lt`, `lte`, `gt`, or `gte` operands
+  --> tests/ui/fail/ordered_helper_malformed.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_syntax_error_schema
+ 9 | |     model user {
+10 | |         id  Int @id
+...  |
+13 | | }
+   | |_^
+...
+24 |       let _ = delete! {
+   |  _____________-
+25 | |         crate::helper_syntax_error_schema,
+26 | |         user { where: { age: { gte: 18_i64,, lt: 65_i64 } } }
+27 | |     };
+   | |_____- in this macro invocation
+   |
+   = note: this error originates in the macro `helper_syntax_error_schema::__vitrail_delete_where_field_filter_helper_syntax_error_schema_user` which comes from the expansion of the macro `delete` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: malformed filter for scalar field `age` in update helper for model `user`; expected `null` or a non-empty object of `eq`, `in`, `not`, `lt`, `lte`, `gt`, or `gte` operands
+  --> tests/ui/fail/ordered_helper_malformed.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_syntax_error_schema
+ 9 | |     model user {
+10 | |         id  Int @id
+...  |
+13 | | }
+   | |_^
+...
+20 |       let _ = update! {
+   |  _____________-
+21 | |         crate::helper_syntax_error_schema,
+22 | |         user { data: { age: 21_i64 }, where: { age: { gte: 18_i64, lt: } } }
+23 | |     };
+   | |_____- in this macro invocation
+   |
+   = note: this error originates in the macro `helper_syntax_error_schema::__vitrail_update_where_field_filter_helper_syntax_error_schema_user` which comes from the expansion of the macro `update` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: malformed filter for scalar field `age` in query helper for model `user`; expected `null` or a non-empty object of `eq`, `in`, `not`, `lt`, `lte`, `gt`, or `gte` operands
+  --> tests/ui/fail/ordered_helper_malformed.rs:7:1
+   |
+ 7 | / schema! {
+ 8 | |     name helper_syntax_error_schema
+ 9 | |     model user {
+10 | |         id  Int @id
+...  |
+13 | | }
+   | |_^
+...
+16 |       let _ = query! {
+   |  _____________-
+17 | |         crate::helper_syntax_error_schema,
+18 | |         user { select: { id: true }, where: { age: {} } }
+19 | |     };
+   | |_____- in this macro invocation
+   |
+   = note: this error originates in the macro `helper_syntax_error_schema::__vitrail_query_where_field_filter_helper_syntax_error_schema_user` which comes from the expansion of the macro `query` (in Nightly builds, run with -Z macro-backtrace for more info)

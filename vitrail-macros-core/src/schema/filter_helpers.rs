@@ -254,22 +254,21 @@ pub(super) fn generate_filter_helper_items<D: Dialect>(
                 ident
             );
 
+            let scalar_operators =
+                ["eq", "not", "lt", "lte", "gt", "gte"].map(|operator| format_ident!("{operator}"));
+
             Ok(quote! {
-                (#ident, eq, $value:expr) => {{
+                #(
+                (#ident, #scalar_operators, $value:expr) => {{
                     fn __vitrail_assert_filter_value_type<
                         T: #module_name::#filter_trait_module_ident::#eq_trait_ident,
                     >(_: &T) {}
                     __vitrail_assert_filter_value_type(&$value);
                 }};
+                )*
                 (#ident, in, $value:expr) => {{
                     fn __vitrail_assert_filter_value_type<
                         T: #module_name::#filter_trait_module_ident::#in_trait_ident,
-                    >(_: &T) {}
-                    __vitrail_assert_filter_value_type(&$value);
-                }};
-                (#ident, not, $value:expr) => {{
-                    fn __vitrail_assert_filter_value_type<
-                        T: #module_name::#filter_trait_module_ident::#eq_trait_ident,
                     >(_: &T) {}
                     __vitrail_assert_filter_value_type(&$value);
                 }};
@@ -308,56 +307,66 @@ pub(super) fn generate_filter_helper_items<D: Dialect>(
         let ident = &field.name;
 
         quote! {
-            (#ident : null) => {
-                #runtime_path::QueryFilter::is_null(::core::stringify!(#ident))
+            (#ident : $value:tt) => {
+                #module_name::#where_field_filter_macro_ident!(
+                    @field direct [] #ident : $value
+                )
             };
-            (#ident : { eq : $value:expr $(,)? }) => {{
-                #module_name::#where_filter_value_assert_ident!(#ident, eq, $value);
-                #runtime_path::QueryFilter::eq(
-                    ::core::stringify!(#ident),
-                    #runtime_path::QueryFilterValue::value($value),
+            (@filter [ $($path:tt)* ] #ident : $value:tt) => {
+                #module_name::#where_field_filter_macro_ident!(
+                    @field filter [ $($path)* ] #ident : $value
                 )
-            }};
-            (#ident : { in : $value:expr $(,)? }) => {{
-                #module_name::#where_filter_value_assert_ident!(#ident, in, $value);
-                #runtime_path::QueryFilter::r#in(
-                    ::core::stringify!(#ident),
-                    #runtime_path::QueryFilterValues::from($value),
-                )
-            }};
-            (#ident : { not : null $(,)? }) => {
-                #runtime_path::QueryFilter::is_not_null(::core::stringify!(#ident))
             };
-            (#ident : { not : $value:expr $(,)? }) => {{
-                #module_name::#where_filter_value_assert_ident!(#ident, not, $value);
-                #runtime_path::QueryFilter::ne(
-                    ::core::stringify!(#ident),
-                    #runtime_path::QueryFilterValue::value($value),
+            (@entries [ $($path:tt)* ] #ident : $value:tt) => {
+                #module_name::#where_field_filter_macro_ident!(
+                    @field entries [ $($path)* ] #ident : $value
+                )
+            };
+        }
+    });
+
+    let operators =
+        ["eq", "in", "not", "lt", "lte", "gt", "gte"].map(|operator| format_ident!("{operator}"));
+    let scalar_leaf_arms = operators.iter().map(|operator| {
+        let constructor = match operator.to_string().as_str() {
+            "in" => Ident::new_raw("in", operator.span()),
+            "not" => format_ident!("ne"),
+            _ => operator.clone(),
+        };
+        let (value_type, conversion) = if operator == "in" {
+            (quote! { QueryFilterValues }, quote! { from })
+        } else {
+            (quote! { QueryFilterValue }, quote! { value })
+        };
+
+        quote! {
+            (@leaf direct [ $($path:tt)* ] $field:ident #operator : $value:expr) => {{
+                let __vitrail_value = $value;
+                #module_name::#where_filter_value_assert_ident!($field, #operator, __vitrail_value);
+                #runtime_path::QueryFilter::#constructor(
+                    ::core::stringify!($field),
+                    #runtime_path::#value_type::#conversion(__vitrail_value),
                 )
             }};
-            (#ident : { $operator:ident : $value:tt $(,)? }) => {{
-                compile_error!(concat!(
-                    "unsupported `where` operator `",
-                    ::core::stringify!($operator),
-                    "` for scalar field `",
-                    ::core::stringify!(#ident),
-                    "` in ",
-                    #operation_display,
-                    " helper for model `",
-                    #model_name,
-                    "`; only `eq`, `in`, `null`, and `{ not: ... }` are currently supported"
-                ))
-            }};
-            (#ident : $value:tt) => {{
-                compile_error!(concat!(
-                    "malformed filter for scalar field `",
-                    ::core::stringify!(#ident),
-                    "` in ",
-                    #operation_display,
-                    " helper for model `",
-                    #model_name,
-                    "`; expected `null`, `{ eq: ... }`, `{ in: ... }`, or `{ not: ... }`"
-                ))
+            (@leaf filter [ $($path:tt)* ] $field:ident #operator : $value:expr) => {
+                #runtime_path::QueryFilter::#constructor(
+                    ::core::stringify!($field),
+                    #runtime_path::#value_type::variable(
+                        ::std::string::String::from(::core::concat!(
+                            ::core::stringify!($($path)* $field), "::", ::core::stringify!(#operator),
+                        )),
+                    ),
+                )
+            };
+            (@leaf entries [ $($path:tt)* ] $field:ident #operator : $value:expr) => {{
+                let __vitrail_value = $value;
+                #module_name::#where_filter_value_assert_ident!($field, #operator, __vitrail_value);
+                ::std::vec![(
+                    ::std::string::String::from(::core::concat!(
+                        ::core::stringify!($($path)* $field), "::", ::core::stringify!(#operator),
+                    )),
+                    #runtime_path::QueryScalar::into_query_variable_value(__vitrail_value),
+                )]
             }};
         }
     });
@@ -392,9 +401,38 @@ pub(super) fn generate_filter_helper_items<D: Dialect>(
                 module_name,
                 target.name
             );
+            // Operator names remain valid fields in the relation's target model.
+            let relation_operators = operators
+                .iter()
+                .filter(|operator| !target.fields.iter().any(|field| field.name == **operator));
+            let relation_not_null_arm =
+                (!target.fields.iter().any(|field| field.name == "not")).then(|| {
+                    quote! {
+                        (@relation $mode:ident [ $($path:tt)* ] #ident : { not : null $(, $($rest:tt)*)? }) => {
+                            #module_name::#where_field_filter_macro_ident!(
+                                @relation $mode [ $($path)* ] #ident : null
+                            )
+                        };
+                    }
+                });
 
             Ok(quote! {
-                (#ident : { }) => {{
+                (#ident : $value:tt) => {
+                    #module_name::#where_field_filter_macro_ident!(
+                        @relation direct [] #ident : $value
+                    )
+                };
+                (@filter [ $($path:tt)* ] #ident : $value:tt) => {
+                    #module_name::#where_field_filter_macro_ident!(
+                        @relation filter [ $($path)* ] #ident : $value
+                    )
+                };
+                (@entries [ $($path:tt)* ] #ident : $value:tt) => {
+                    #module_name::#where_field_filter_macro_ident!(
+                        @relation entries [ $($path)* ] #ident : $value
+                    )
+                };
+                (@relation $mode:ident [ $($path:tt)* ] #ident : { }) => {{
                     compile_error!(concat!(
                         "relation field `",
                         ::core::stringify!(#ident),
@@ -405,7 +443,7 @@ pub(super) fn generate_filter_helper_items<D: Dialect>(
                         "` requires a nested filter object"
                     ))
                 }};
-                (#ident : null) => {{
+                (@relation $mode:ident [ $($path:tt)* ] #ident : null) => {{
                     compile_error!(concat!(
                         "relation field `",
                         ::core::stringify!(#ident),
@@ -416,7 +454,9 @@ pub(super) fn generate_filter_helper_items<D: Dialect>(
                         "` cannot use scalar null filter; provide a nested filter object instead"
                     ))
                 }};
-                (#ident : { eq : $value:expr $(,)? }) => {{
+                #relation_not_null_arm
+                #(
+                (@relation $mode:ident [ $($path:tt)* ] #ident : { #relation_operators : $value:expr $(, $($rest:tt)*)? }) => {{
                     compile_error!(concat!(
                         "relation field `",
                         ::core::stringify!(#ident),
@@ -424,43 +464,13 @@ pub(super) fn generate_filter_helper_items<D: Dialect>(
                         #operation_display,
                         " helper for model `",
                         #model_name,
-                        "` cannot use scalar operator `eq`; provide a nested filter object instead"
+                        "` cannot use scalar operator `",
+                        ::core::stringify!(#relation_operators),
+                        "`; provide a nested filter object instead"
                     ))
                 }};
-                (#ident : { in : $value:expr $(,)? }) => {{
-                    compile_error!(concat!(
-                        "relation field `",
-                        ::core::stringify!(#ident),
-                        "` in ",
-                        #operation_display,
-                        " helper for model `",
-                        #model_name,
-                        "` cannot use scalar operator `in`; provide a nested filter object instead"
-                    ))
-                }};
-                (#ident : { not : null $(,)? }) => {{
-                    compile_error!(concat!(
-                        "relation field `",
-                        ::core::stringify!(#ident),
-                        "` in ",
-                        #operation_display,
-                        " helper for model `",
-                        #model_name,
-                        "` cannot use scalar null filter; provide a nested filter object instead"
-                    ))
-                }};
-                (#ident : { not : $value:expr $(,)? }) => {{
-                    compile_error!(concat!(
-                        "relation field `",
-                        ::core::stringify!(#ident),
-                        "` in ",
-                        #operation_display,
-                        " helper for model `",
-                        #model_name,
-                        "` cannot use scalar operator `not`; provide a nested filter object instead"
-                    ))
-                }};
-                (#ident : { $($nested_field:ident : $nested_value:tt),+ $(,)? }) => {
+                )*
+                (@relation direct [ $($path:tt)* ] #ident : { $($nested_field:ident : $nested_value:tt),+ $(,)? }) => {
                     #runtime_path::QueryFilter::relation(
                         ::core::stringify!(#ident),
                         #module_name::#target_where_filter_macro_ident!({
@@ -469,7 +479,7 @@ pub(super) fn generate_filter_helper_items<D: Dialect>(
                         .expect("nested relation filter should contain at least one predicate"),
                     )
                 };
-                (@variable_filter [ $($path:tt)* ] #ident : { $($nested_field:ident : $nested_value:tt),+ $(,)? }) => {
+                (@relation filter [ $($path:tt)* ] #ident : { $($nested_field:ident : $nested_value:tt),+ $(,)? }) => {
                     #runtime_path::QueryFilter::relation(
                         ::core::stringify!(#ident),
                         #module_name::#target_where_variable_filter_macro_ident!(
@@ -480,14 +490,14 @@ pub(super) fn generate_filter_helper_items<D: Dialect>(
                         .expect("nested relation filter should contain at least one predicate"),
                     )
                 };
-                (@variable_entries [ $($path:tt)* ] #ident : { $($nested_field:ident : $nested_value:tt),+ $(,)? }) => {
+                (@relation entries [ $($path:tt)* ] #ident : { $($nested_field:ident : $nested_value:tt),+ $(,)? }) => {
                     #module_name::#target_where_variable_entries_macro_ident!(
                         @entries_block
                         [ $($path)* #ident . ]
                         { $($nested_field : $nested_value),+ }
                     )
                 };
-                (#ident : $value:tt) => {{
+                (@relation $mode:ident [ $($path:tt)* ] #ident : $value:tt) => {{
                     compile_error!(concat!(
                         "malformed filter for relation field `",
                         ::core::stringify!(#ident),
@@ -498,99 +508,9 @@ pub(super) fn generate_filter_helper_items<D: Dialect>(
                         "`; expected a nested object like `{ nested_field: null }`, `{ nested_field: { eq: ... } }`, or `{ nested_field: { not: ... } }`"
                     ))
                 }};
-                (@variable_filter [ $($path:tt)* ] #ident : $value:tt) => {{
-                    #module_name::#where_field_filter_macro_ident!(#ident : $value)
-                }};
-                (@variable_entries [ $($path:tt)* ] #ident : $value:tt) => {
-                    #module_name::#where_field_filter_macro_ident!(#ident : $value)
-                };
             })
         })
         .collect::<Result<Vec<_>>>()?;
-
-    let scalar_where_field_variable_filter_arms = scalar_fields.iter().map(|field| {
-        let ident = &field.name;
-
-        quote! {
-            (@filter [ $($path:tt)* ] #ident : null) => {
-                #runtime_path::QueryFilter::is_null(::core::stringify!(#ident))
-            };
-            (@filter [ $($path:tt)* ] #ident : { eq : $value:tt $(,)? }) => {{
-                #runtime_path::QueryFilter::eq(
-                    ::core::stringify!(#ident),
-                    #runtime_path::QueryFilterValue::variable(
-                        ::std::string::String::from(::core::concat!(::core::stringify!($($path)* #ident), "::eq")),
-                    ),
-                )
-            }};
-            (@filter [ $($path:tt)* ] #ident : { in : $value:tt $(,)? }) => {{
-                #runtime_path::QueryFilter::r#in(
-                    ::core::stringify!(#ident),
-                    #runtime_path::QueryFilterValues::variable(
-                        ::std::string::String::from(::core::concat!(::core::stringify!($($path)* #ident), "::in")),
-                    ),
-                )
-            }};
-            (@filter [ $($path:tt)* ] #ident : { not : null $(,)? }) => {
-                #runtime_path::QueryFilter::is_not_null(::core::stringify!(#ident))
-            };
-            (@filter [ $($path:tt)* ] #ident : { not : $value:tt $(,)? }) => {{
-                #runtime_path::QueryFilter::ne(
-                    ::core::stringify!(#ident),
-                    #runtime_path::QueryFilterValue::variable(
-                        ::std::string::String::from(::core::concat!(::core::stringify!($($path)* #ident), "::not")),
-                    ),
-                )
-            }};
-            (@filter [ $($path:tt)* ] #ident : $value:tt) => {{
-                #module_name::#where_field_filter_macro_ident!(#ident : $value)
-            }};
-        }
-    });
-
-    let scalar_where_variable_entry_arms = scalar_fields.iter().map(|field| {
-        let ident = &field.name;
-
-        quote! {
-            (@entries [ $($path:tt)* ] #ident : null) => {
-                ::std::vec::Vec::<(::std::string::String, #runtime_path::QueryVariableValue)>::new()
-            };
-            (@entries [ $($path:tt)* ] #ident : { eq : $value:expr $(,)? }) => {
-                ::std::vec![{
-                    #module_name::#where_filter_value_assert_ident!(#ident, eq, $value);
-                    (
-                        ::std::string::String::from(::core::concat!(::core::stringify!($($path)* #ident), "::eq")),
-                        #runtime_path::QueryScalar::into_query_variable_value($value),
-                    )
-                }]
-            };
-            (@entries [ $($path:tt)* ] #ident : { in : $value:expr $(,)? }) => {
-                ::std::vec![{
-                    #module_name::#where_filter_value_assert_ident!(#ident, in, $value);
-                    (
-                        ::std::string::String::from(::core::concat!(::core::stringify!($($path)* #ident), "::in")),
-                        #runtime_path::QueryScalar::into_query_variable_value($value),
-                    )
-                }]
-            };
-            (@entries [ $($path:tt)* ] #ident : { not : null $(,)? }) => {
-                ::std::vec::Vec::<(::std::string::String, #runtime_path::QueryVariableValue)>::new()
-            };
-            (@entries [ $($path:tt)* ] #ident : { not : $value:expr $(,)? }) => {
-                ::std::vec![{
-                    #module_name::#where_filter_value_assert_ident!(#ident, not, $value);
-                    (
-                        ::std::string::String::from(::core::concat!(::core::stringify!($($path)* #ident), "::not")),
-                        #runtime_path::QueryScalar::into_query_variable_value($value),
-                    )
-                }]
-            };
-            (@entries [ $($path:tt)* ] #ident : $value:tt) => {{
-                #module_name::#where_field_filter_macro_ident!(#ident : $value);
-                ::std::vec::Vec::<(::std::string::String, #runtime_path::QueryVariableValue)>::new()
-            }};
-        }
-    });
 
     Ok(quote! {
         #[doc(hidden)]
@@ -631,6 +551,97 @@ pub(super) fn generate_filter_helper_items<D: Dialect>(
         macro_rules! #where_field_filter_macro_ident {
             #(#scalar_where_field_arms)*
             #(#relation_where_field_arms)*
+            (@field $mode:ident [ $($path:tt)* ] $field:ident : null) => {
+                #module_name::#where_field_filter_macro_ident!(@null $mode $field is_null)
+            };
+            (@field $mode:ident [ $($path:tt)* ] $field:ident : { $($tokens:tt)* }) => {
+                #module_name::#where_field_filter_macro_ident!(
+                    @scalar $mode [ $($path)* ] $field [] $($tokens)*
+                )
+            };
+            (@field $mode:ident [ $($path:tt)* ] $field:ident : $value:tt) => {
+                #module_name::#where_field_filter_macro_ident!(@malformed $field)
+            };
+            // Match null before forwarding an opaque expression to the leaf dispatch.
+            (@scalar $mode:ident [ $($path:tt)* ] $field:ident [ $($leaves:expr,)* ]
+                not : null $(, $($rest:tt)*)?
+            ) => {
+                #module_name::#where_field_filter_macro_ident!(
+                    @scalar $mode [ $($path)* ] $field [
+                        $($leaves,)*
+                        #module_name::#where_field_filter_macro_ident!(@null $mode $field is_not_null),
+                    ] $($($rest)*)?
+                )
+            };
+            (@scalar $mode:ident [ $($path:tt)* ] $field:ident [ $($leaves:expr,)* ]
+                $operator:ident : $value:expr $(, $($rest:tt)*)?
+            ) => {
+                #module_name::#where_field_filter_macro_ident!(
+                    @scalar $mode [ $($path)* ] $field [
+                        $($leaves,)*
+                        #module_name::#where_field_filter_macro_ident!(
+                            @leaf $mode [ $($path)* ] $field $operator : $value
+                        ),
+                    ] $($($rest)*)?
+                )
+            };
+            (@scalar $mode:ident [ $($path:tt)* ] $field:ident [ $($leaves:expr,)+ ]) => {
+                #module_name::#where_field_filter_macro_ident!(@finish $mode [ $($leaves,)+ ])
+            };
+            (@scalar $mode:ident [ $($path:tt)* ] $field:ident [ $($leaves:expr,)* ] $($other:tt)*) => {
+                #module_name::#where_field_filter_macro_ident!(@malformed $field)
+            };
+            (@finish direct [ $leaf:expr, ]) => { $leaf };
+            (@finish direct [ $($leaves:expr,)+ ]) => {
+                #runtime_path::QueryFilter::And(::std::vec![$($leaves),+])
+            };
+            (@finish filter [ $($leaves:expr,)+ ]) => {
+                #module_name::#where_field_filter_macro_ident!(@finish direct [ $($leaves,)+ ])
+            };
+            (@finish entries [ $($leaves:expr,)+ ]) => {{
+                let mut __vitrail_entries =
+                    ::std::vec::Vec::<(::std::string::String, #runtime_path::QueryVariableValue)>::new();
+                $(__vitrail_entries.extend($leaves);)+
+                __vitrail_entries
+            }};
+            (@null entries $field:ident $constructor:ident) => {
+                ::std::vec::Vec::<(::std::string::String, #runtime_path::QueryVariableValue)>::new()
+            };
+            (@null $mode:ident $field:ident $constructor:ident) => {
+                #runtime_path::QueryFilter::$constructor(::core::stringify!($field))
+            };
+            #(#scalar_leaf_arms)*
+            (@leaf $mode:ident [ $($path:tt)* ] $field:ident $operator:ident : $value:expr) => {{
+                compile_error!(concat!(
+                    "unsupported `where` operator `",
+                    ::core::stringify!($operator),
+                    "` for scalar field `",
+                    ::core::stringify!($field),
+                    "` in ",
+                    #operation_display,
+                    " helper for model `",
+                    #model_name,
+                    "`; supported operators are `eq`, `in`, `not`, `lt`, `lte`, `gt`, and `gte`"
+                ))
+            }};
+            (@malformed $field:ident) => {{
+                compile_error!(concat!(
+                    "malformed filter for scalar field `",
+                    ::core::stringify!($field),
+                    "` in ",
+                    #operation_display,
+                    " helper for model `",
+                    #model_name,
+                    "`; expected `null` or a non-empty object of `eq`, `in`, `not`, `lt`, `lte`, `gt`, or `gte` operands"
+                ))
+            }};
+            (@filter [ $($path:tt)* ] $other:ident : $value:tt) => {
+                #module_name::#where_field_filter_macro_ident!($other : $value)
+            };
+            (@entries [ $($path:tt)* ] $other:ident : $value:tt) => {{
+                #module_name::#where_field_filter_macro_ident!($other : $value);
+                ::std::vec::Vec::<(::std::string::String, #runtime_path::QueryVariableValue)>::new()
+            }};
             ($other:ident : $value:tt) => {{
                 compile_error!(concat!(
                     "unknown field `",
@@ -679,10 +690,8 @@ pub(super) fn generate_filter_helper_items<D: Dialect>(
         #[doc(hidden)]
         #[macro_export]
         macro_rules! #where_field_variable_filter_macro_ident {
-            #(#scalar_where_field_variable_filter_arms)*
-            #(#relation_where_field_arms)*
             (@filter [ $($path:tt)* ] $other:ident : $value:tt) => {{
-                #module_name::#where_field_filter_macro_ident!($other : $value)
+                #module_name::#where_field_filter_macro_ident!(@filter [ $($path)* ] $other : $value)
             }};
             ($other:tt $($rest:tt)*) => {{
                 compile_error!(concat!(
@@ -698,27 +707,16 @@ pub(super) fn generate_filter_helper_items<D: Dialect>(
         #[doc(hidden)]
         #[macro_export]
         macro_rules! #where_variable_filter_macro_ident {
-            (@filter_block [ $($path:tt)* ] { $where_field:ident : $where_value:tt, $($rest:tt)+ }) => {{
-                let mut __vitrail_filters = ::std::vec![
+            (@filter_block $path:tt { $($where_field:ident : $where_value:tt),+ $(,)? }) => {{
+                let __vitrail_filters = ::std::vec![
+                    $(
                     #module_name::#where_field_variable_filter_macro_ident!(
                         @filter
-                        [ $($path)* ]
+                        $path
                         $where_field : $where_value
                     )
+                    ),+
                 ];
-
-                if let Some(__vitrail_rest_filter) = #module_name::#where_variable_filter_macro_ident!(
-                    @filter_block
-                    [ $($path)* ]
-                    { $($rest)+ }
-                ) {
-                    match __vitrail_rest_filter {
-                        #runtime_path::QueryFilter::And(mut __vitrail_rest_filters) => {
-                            __vitrail_filters.append(&mut __vitrail_rest_filters);
-                        }
-                        __vitrail_filter => __vitrail_filters.push(__vitrail_filter),
-                    }
-                }
 
                 Some(if __vitrail_filters.len() == 1 {
                     __vitrail_filters
@@ -728,15 +726,6 @@ pub(super) fn generate_filter_helper_items<D: Dialect>(
                 } else {
                     #runtime_path::QueryFilter::And(__vitrail_filters)
                 })
-            }};
-            (@filter_block [ $($path:tt)* ] { $where_field:ident : $where_value:tt $(,)? }) => {{
-                Some(
-                    #module_name::#where_field_variable_filter_macro_ident!(
-                        @filter
-                        [ $($path)* ]
-                        $where_field : $where_value
-                    )
-                )
             }};
             ({}) => {{
                 compile_error!(concat!(
@@ -781,11 +770,8 @@ pub(super) fn generate_filter_helper_items<D: Dialect>(
                     $where_field : $where_value
                 )
             };
-            #(#scalar_where_variable_entry_arms)*
-            #(#relation_where_field_arms)*
             (@entries [ $($path:tt)* ] $other:ident : $value:tt) => {{
-                #module_name::#where_field_filter_macro_ident!($other : $value);
-                ::std::vec::Vec::<(::std::string::String, #runtime_path::QueryVariableValue)>::new()
+                #module_name::#where_field_filter_macro_ident!(@entries [ $($path)* ] $other : $value)
             }};
             ($other:tt $($rest:tt)*) => {{
                 compile_error!(concat!(

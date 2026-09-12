@@ -234,6 +234,11 @@ impl UpdateManyDerive {
             schema_module_ident,
             model_ident
         );
+        let filter_type_assert_ident = format_ident!(
+            "__vitrail_assert_update_filter_value_type_{}_{}",
+            schema_module_ident,
+            model_ident
+        );
 
         let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
@@ -244,7 +249,7 @@ impl UpdateManyDerive {
         {
             return Err(Error::new(
                 ident.span(),
-                "update filters using `eq(...)`, `in(...)`, or `not(...)` require `#[vitrail(variables = YourVariablesType)]`",
+                "variable-backed update filters (`eq`, `in`, `not`, `lt`, `lte`, `gt`, `gte`) require `#[vitrail(variables = YourVariablesType)]`",
             ));
         }
 
@@ -260,6 +265,13 @@ impl UpdateManyDerive {
             let variable_accesses = root_filters
                 .iter()
                 .filter_map(RootFilter::variable)
+                .collect::<Vec<_>>();
+            let filter_type_assert_macro = quote! {
+                #schema_module_path::#filter_type_assert_ident
+            };
+            let filter_type_validations = root_filters
+                .iter()
+                .filter_map(|filter| filter.type_validation_tokens(&filter_type_assert_macro))
                 .collect::<Vec<_>>();
 
             quote! {
@@ -278,6 +290,7 @@ impl UpdateManyDerive {
 
                         if let Some(__vitrail_variables) = __vitrail_variables {
                             #(let _ = &__vitrail_variables.#variable_accesses;)*
+                            #(#filter_type_validations)*
                         }
                     }
                 }

@@ -1,0 +1,29 @@
+error: unsupported `where` operator; expected `eq`, `in`, `lt`, `lte`, `gt`, `gte`, `null`, or `not(...)`
+  --> tests/ui/fail/ordered_filter_invalid_syntax.rs:28:17
+   |
+28 |     where(age = between(min_age))
+   |                 ^^^^^^^
+
+error: unsupported `where` operator; expected `eq`, `in`, `lt`, `lte`, `gt`, `gte`, `null`, or `not(...)`
+  --> tests/ui/fail/ordered_filter_invalid_syntax.rs:37:21
+   |
+37 |     #[vitrail(where(between = min_age))]
+   |                     ^^^^^^^
+
+error: unexpected tokens in `where(... = lt(...))`
+  --> tests/ui/fail/ordered_filter_invalid_syntax.rs:44:27
+   |
+44 |     where(age = lt(min_age, max_age))
+   |                           ^
+
+error: unexpected tokens in `where(...)`
+  --> tests/ui/fail/ordered_filter_invalid_syntax.rs:53:35
+   |
+53 |     #[vitrail(where(gte = min_age + 1))]
+   |                                   ^
+
+error: relation fields do not support `where(...)`; place filters on the nested query model instead
+  --> tests/ui/fail/ordered_filter_invalid_syntax.rs:67:5
+   |
+67 |     author: User,
+   |     ^^^^^^

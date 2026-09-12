@@ -469,6 +469,22 @@ pub enum QueryFilter {
         field: &'static str,
         value: QueryFilterValue,
     },
+    Lt {
+        field: &'static str,
+        value: QueryFilterValue,
+    },
+    Lte {
+        field: &'static str,
+        value: QueryFilterValue,
+    },
+    Gt {
+        field: &'static str,
+        value: QueryFilterValue,
+    },
+    Gte {
+        field: &'static str,
+        value: QueryFilterValue,
+    },
     In {
         field: &'static str,
         values: QueryFilterValues,
@@ -489,6 +505,34 @@ impl QueryFilter {
 
     pub fn ne(field: &'static str, value: impl Into<QueryFilterValue>) -> Self {
         Self::Ne {
+            field,
+            value: value.into(),
+        }
+    }
+
+    pub fn lt(field: &'static str, value: impl Into<QueryFilterValue>) -> Self {
+        Self::Lt {
+            field,
+            value: value.into(),
+        }
+    }
+
+    pub fn lte(field: &'static str, value: impl Into<QueryFilterValue>) -> Self {
+        Self::Lte {
+            field,
+            value: value.into(),
+        }
+    }
+
+    pub fn gt(field: &'static str, value: impl Into<QueryFilterValue>) -> Self {
+        Self::Gt {
+            field,
+            value: value.into(),
+        }
+    }
+
+    pub fn gte(field: &'static str, value: impl Into<QueryFilterValue>) -> Self {
+        Self::Gte {
             field,
             value: value.into(),
         }
@@ -1029,6 +1073,22 @@ pub(crate) fn dialect_filter(filter: &QueryFilter) -> vitrail_sqlite_dialect::Qu
             value: dialect_filter_value(value),
         },
         QueryFilter::Ne { field, value } => vitrail_sqlite_dialect::QueryFilter::Ne {
+            field,
+            value: dialect_filter_value(value),
+        },
+        QueryFilter::Lt { field, value } => vitrail_sqlite_dialect::QueryFilter::Lt {
+            field,
+            value: dialect_filter_value(value),
+        },
+        QueryFilter::Lte { field, value } => vitrail_sqlite_dialect::QueryFilter::Lte {
+            field,
+            value: dialect_filter_value(value),
+        },
+        QueryFilter::Gt { field, value } => vitrail_sqlite_dialect::QueryFilter::Gt {
+            field,
+            value: dialect_filter_value(value),
+        },
+        QueryFilter::Gte { field, value } => vitrail_sqlite_dialect::QueryFilter::Gte {
             field,
             value: dialect_filter_value(value),
         },

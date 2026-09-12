@@ -1,0 +1,47 @@
+error[E0609]: no field `max_age` on type `&Bounds`
+  --> tests/ui/fail/ordered_filter_unknown_variables.rs:29:20
+   |
+29 |     where(age = lt(max_age))
+   |                    ^^^^^^^ unknown field
+   |
+help: a field with a similar name exists
+   |
+29 -     where(age = lt(max_age))
+29 +     where(age = lt(min_age))
+   |
+
+error[E0609]: no field `max_age` on type `&Bounds`
+  --> tests/ui/fail/ordered_filter_unknown_variables.rs:38:27
+   |
+38 |     #[vitrail(where(lte = max_age))]
+   |                           ^^^^^^^ unknown field
+   |
+help: a field with a similar name exists
+   |
+38 -     #[vitrail(where(lte = max_age))]
+38 +     #[vitrail(where(lte = min_age))]
+   |
+
+error[E0609]: no field `max_age` on type `&Bounds`
+  --> tests/ui/fail/ordered_filter_unknown_variables.rs:45:56
+   |
+45 |     data = AgeData, variables = Bounds, where(age = gt(max_age))
+   |                                                        ^^^^^^^ unknown field
+   |
+help: a field with a similar name exists
+   |
+45 -     data = AgeData, variables = Bounds, where(age = gt(max_age))
+45 +     data = AgeData, variables = Bounds, where(age = gt(min_age))
+   |
+
+error[E0609]: no field `max_age` on type `&Bounds`
+  --> tests/ui/fail/ordered_filter_unknown_variables.rs:52:21
+   |
+52 |     where(age = gte(max_age))
+   |                     ^^^^^^^ unknown field
+   |
+help: a field with a similar name exists
+   |
+52 -     where(age = gte(max_age))
+52 +     where(age = gte(min_age))
+   |
