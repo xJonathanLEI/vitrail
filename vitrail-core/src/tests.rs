@@ -7,6 +7,7 @@ use crate::schema::{
     ModelAttribute, ModelIndexAttribute, ModelPrimaryKeyAttribute, ModelUniqueAttribute,
     NativeAttribute, RelationAttribute, RustTypeAttribute, ScalarType, Schema,
 };
+use crate::validation::{ValidationError, ValidationLocation};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 struct TestDialectPolicy;
@@ -230,6 +231,335 @@ fn validates_backend_neutral_schema_rules() {
 }
 
 #[test]
+fn rejects_ambiguous_graph_backlinks_in_either_relation_order() {
+    for (relations, candidate_names) in [
+        (
+            [("source", "source_id"), ("target", "target_id")],
+            "`edge.source`, `edge.target`",
+        ),
+        (
+            [("target", "target_id"), ("source", "source_id")],
+            "`edge.target`, `edge.source`",
+        ),
+    ] {
+        for backlinks in [&["outgoing", "incoming"][..], &["outgoing"], &["source"]] {
+            let node = model_with_id(
+                "node",
+                backlinks
+                    .iter()
+                    .map(|name| {
+                        TestField::builder(*name, FieldType::relation_many("edge"))
+                            .build()
+                            .expect("backlink should build")
+                    })
+                    .collect(),
+            );
+            let errors = TestSchema::builder()
+                .models(vec![node, graph_edge_model(&relations, false)])
+                .build()
+                .expect_err("ambiguous backlinks should be rejected");
+
+            let expected = backlinks
+                .iter()
+                .map(|name| {
+                    ValidationError::new(
+                        ValidationLocation::FieldType {
+                            model: "node".into(),
+                            field: (*name).into(),
+                            ty: "edge".into(),
+                        },
+                        format!(
+                            "ambiguous relation back-link field `node.{name}`; multiple relations on `edge` reference `node`: {candidate_names}; inference requires exactly one matching relation"
+                        ),
+                    )
+                })
+                .collect::<Vec<_>>();
+
+            assert_eq!(errors.into_vec(), expected);
+        }
+    }
+}
+
+#[test]
+fn rejects_ambiguous_backlinks_regardless_of_cardinality() {
+    for (relations, candidate_names) in [
+        (
+            [("source", "source_id"), ("target", "target_id")],
+            "`edge.source`, `edge.target`",
+        ),
+        (
+            [("target", "target_id"), ("source", "source_id")],
+            "`edge.target`, `edge.source`",
+        ),
+    ] {
+        for ty in [
+            FieldType::relation_many("edge"),
+            FieldType::relation("edge", false, false),
+            FieldType::relation("edge", true, false),
+        ] {
+            let node = model_with_id(
+                "node",
+                vec![
+                    TestField::builder("outgoing", ty)
+                        .build()
+                        .expect("backlink should build"),
+                ],
+            );
+            let errors = TestSchema::builder()
+                .models(vec![node, graph_edge_model(&relations, true)])
+                .build()
+                .expect_err("a unique FK must not disambiguate backlinks");
+
+            assert_eq!(
+                errors.into_vec(),
+                vec![ValidationError::new(
+                    ValidationLocation::FieldType {
+                        model: "node".into(),
+                        field: "outgoing".into(),
+                        ty: "edge".into(),
+                    },
+                    format!(
+                        "ambiguous relation back-link field `node.outgoing`; multiple relations on `edge` reference `node`: {candidate_names}; inference requires exactly one matching relation"
+                    ),
+                )]
+            );
+        }
+    }
+}
+
+#[test]
+fn rejects_multiple_reverse_declarations_even_with_identical_foreign_keys() {
+    let node = model_with_id(
+        "node",
+        vec![
+            TestField::builder("outgoing", FieldType::relation_many("edge"))
+                .build()
+                .expect("backlink should build"),
+        ],
+    );
+    let edge = graph_edge_model(
+        &[
+            ("source", "source_id"),
+            ("target", "source_id"),
+            ("alternate", "source_id"),
+        ],
+        false,
+    );
+    let errors = TestSchema::builder()
+        .models(vec![node, edge])
+        .build()
+        .expect_err("distinct relation declarations must remain ambiguous");
+
+    assert_eq!(
+        errors.into_vec(),
+        vec![ValidationError::new(
+            ValidationLocation::FieldType {
+                model: "node".into(),
+                field: "outgoing".into(),
+                ty: "edge".into(),
+            },
+            "ambiguous relation back-link field `node.outgoing`; multiple relations on `edge` reference `node`: `edge.source`, `edge.target`, `edge.alternate`; inference requires exactly one matching relation",
+        )]
+    );
+}
+
+#[test]
+fn allows_inferred_relations_without_explicit_reverse_candidates() {
+    let node = model_with_id(
+        "node",
+        vec![
+            TestField::builder("edges", FieldType::relation_many("edge"))
+                .build()
+                .expect("backlink should build"),
+            TestField::builder("edge", FieldType::relation("edge", false, false))
+                .build()
+                .expect("backlink should build"),
+            TestField::builder("optional_edge", FieldType::relation("edge", true, false))
+                .build()
+                .expect("backlink should build"),
+        ],
+    );
+    let edge = model_with_id(
+        "edge",
+        vec![
+            TestField::builder("other_id", FieldType::int())
+                .build()
+                .expect("field should build"),
+            TestField::builder("inferred_node", FieldType::relation_many("node"))
+                .build()
+                .expect("backlink should build"),
+            forward_relation("other", "other", "other_id"),
+        ],
+    );
+
+    for name in ["edges", "edge", "optional_edge"] {
+        assert!(
+            node.infer_reverse_relation(node.field_named(name).expect("backlink exists"), &edge)
+                .expect("inference should not be ambiguous")
+                .is_none()
+        );
+    }
+
+    TestSchema::builder()
+        .models(vec![node, edge, model_with_id("other", vec![])])
+        .build()
+        .expect("missing reverse metadata should remain valid");
+}
+
+#[test]
+fn infers_only_matching_explicit_reverse_relations_case_insensitively() {
+    let node = model_with_id(
+        "node",
+        vec![
+            TestField::builder("outgoing", FieldType::relation_many("edge"))
+                .build()
+                .expect("backlink should build"),
+        ],
+    );
+    let backlink = node.field_named("outgoing").expect("backlink exists");
+
+    for target in ["node", "Node", "nOdE"] {
+        let edge = model_with_id(
+            "edge",
+            vec![
+                TestField::builder("source_id", FieldType::int())
+                    .build()
+                    .expect("field should build"),
+                TestField::builder("inferred_node", FieldType::relation_many("node"))
+                    .build()
+                    .expect("backlink should build"),
+                forward_relation("other", "other", "source_id"),
+                forward_relation("source", target, "source_id"),
+            ],
+        );
+        let reverse = node
+            .infer_reverse_relation(backlink, &edge)
+            .expect("inference should not be ambiguous")
+            .expect("one explicit reverse relation should be inferred");
+
+        assert!(std::ptr::eq(
+            reverse,
+            edge.field_named("source").expect("reverse relation exists")
+        ));
+        let relation = reverse.relation().expect("reverse relation is explicit");
+        assert_eq!(relation.fields(), ["source_id"]);
+        assert_eq!(relation.references(), ["id"]);
+    }
+}
+
+#[test]
+fn allows_multiple_forward_relations_without_backlinks() {
+    TestSchema::builder()
+        .models(vec![
+            model_with_id("node", vec![]),
+            graph_edge_model(&[("source", "source_id"), ("target", "target_id")], false),
+        ])
+        .build()
+        .expect("multiple explicit forward relations should remain valid");
+}
+
+#[test]
+fn requires_optional_backlink_for_a_single_unique_reverse_relation() {
+    for (ty, should_pass) in [
+        (FieldType::relation_many("edge"), false),
+        (FieldType::relation("edge", false, false), false),
+        (FieldType::relation("edge", true, false), true),
+    ] {
+        let node = model_with_id(
+            "node",
+            vec![
+                TestField::builder("edge", ty)
+                    .build()
+                    .expect("backlink should build"),
+            ],
+        );
+        let schema = TestSchema::builder()
+            .models(vec![
+                node,
+                graph_edge_model(&[("source", "source_id")], true),
+            ])
+            .build();
+
+        if should_pass {
+            schema.expect("optional one-to-one backlink should remain valid");
+        } else {
+            assert_eq!(
+                schema
+                    .expect_err("a unique reverse relation requires an optional backlink")
+                    .into_vec(),
+                vec![ValidationError::new(
+                    ValidationLocation::FieldType {
+                        model: "node".into(),
+                        field: "edge".into(),
+                        ty: "edge".into(),
+                    },
+                    "relation back-link field `node.edge` must be optional because `edge.source` references it through unique relation fields; use `edge?`",
+                )]
+            );
+        }
+    }
+}
+
+#[test]
+fn self_relation_inference_requires_a_single_explicit_candidate() {
+    for forward_names in [&["parent"][..], &["parent", "guardian"]] {
+        let mut fields = vec![
+            TestField::builder("parent_id", FieldType::int())
+                .build()
+                .expect("field should build"),
+            TestField::builder("children", FieldType::relation_many("node"))
+                .build()
+                .expect("backlink should build"),
+        ];
+        fields.extend(
+            forward_names
+                .iter()
+                .map(|name| forward_relation(name, "node", "parent_id")),
+        );
+        let node = model_with_id("node", fields);
+        let inferred = node.infer_reverse_relation(
+            node.field_named("children").expect("backlink exists"),
+            &node,
+        );
+
+        if forward_names.len() == 1 {
+            assert_eq!(
+                inferred
+                    .expect("inference should not be ambiguous")
+                    .expect("one explicit self-relation should be inferred")
+                    .name(),
+                "parent"
+            );
+            TestSchema::builder()
+                .model(node)
+                .build()
+                .expect("a single explicit self-relation should remain valid");
+        } else {
+            let message = "ambiguous relation back-link field `node.children`; multiple relations on `node` reference `node`: `node.parent`, `node.guardian`; inference requires exactly one matching relation";
+            assert_eq!(
+                inferred.expect_err("two explicit self-relations must be ambiguous"),
+                message
+            );
+            assert_eq!(
+                TestSchema::builder()
+                    .model(node)
+                    .build()
+                    .expect_err("ambiguous self-relation backlink should be rejected")
+                    .into_vec(),
+                vec![ValidationError::new(
+                    ValidationLocation::FieldType {
+                        model: "node".into(),
+                        field: "children".into(),
+                        ty: "node".into(),
+                    },
+                    message,
+                )]
+            );
+        }
+    }
+}
+
+#[test]
 fn rejects_duplicate_fields() {
     let error = TestModel::builder("user")
         .fields(vec![
@@ -411,6 +741,51 @@ fn rust_type_overrides_remain_limited_to_strings() {
             .to_string()
             .contains("only supported on `String` fields")
     );
+}
+
+fn model_with_id(name: &str, fields: Vec<TestField>) -> TestModel {
+    let mut model = TestModel::builder(name).field(
+        TestField::builder("id", FieldType::int())
+            .attribute(TestAttribute::Id)
+            .build()
+            .expect("id field should build"),
+    );
+    for field in fields {
+        model = model.field(field);
+    }
+    model.build().expect("model should build")
+}
+
+fn forward_relation(name: &str, target: &str, foreign_key: &str) -> TestField {
+    TestField::builder(name, FieldType::relation(target, false, false))
+        .attribute(TestAttribute::Relation(
+            TestRelationAttribute::builder()
+                .field(foreign_key)
+                .reference("id")
+                .build()
+                .expect("relation should build"),
+        ))
+        .build()
+        .expect("relation field should build")
+}
+
+fn graph_edge_model(relations: &[(&str, &str)], unique_source: bool) -> TestModel {
+    let mut source_id = TestField::builder("source_id", FieldType::int());
+    if unique_source {
+        source_id = source_id.attribute(TestAttribute::Unique);
+    }
+    let mut fields = vec![
+        source_id.build().expect("field should build"),
+        TestField::builder("target_id", FieldType::int())
+            .build()
+            .expect("field should build"),
+    ];
+    fields.extend(
+        relations
+            .iter()
+            .map(|(name, foreign_key)| forward_relation(name, "node", foreign_key)),
+    );
+    model_with_id("edge", fields)
 }
 
 fn temporary_path(label: &str) -> std::path::PathBuf {

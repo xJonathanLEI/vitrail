@@ -1,10 +1,75 @@
 use crate::{
     Attribute, BindingValue, DefaultAttribute, Field, FieldType, InsertValue, InsertValues, Model,
-    OperationKind, QueryFilter, QueryFilterValue, QueryRelationSelection, QuerySelection,
-    QueryVariableValue, QueryVariables, RelationAttribute, ResultColumn, ScalarType, Schema,
-    SqliteSchema, UpdateValue, UpdateValues, compile_delete_many, compile_insert, compile_query,
-    compile_update_many,
+    ModelAttribute, ModelPrimaryKeyAttribute, OperationKind, QueryFilter, QueryFilterValue,
+    QueryRelationSelection, QuerySelection, QueryVariableValue, QueryVariables, RelationAttribute,
+    ResultColumn, ScalarType, Schema, SqliteFamilyFlavor, SqliteSchema, UpdateValue, UpdateValues,
+    compile_delete_many, compile_delete_many_with_flavor, compile_insert, compile_query,
+    compile_query_with_flavor, compile_update_many, compile_update_many_with_flavor,
 };
+
+pub(crate) fn compound_relation_models(
+    backlinks: &[&str],
+    forward_relations: &[&str],
+) -> (Model, Model) {
+    let mut node = Model::builder("node")
+        .fields(
+            ["id", "tenant_id"]
+                .into_iter()
+                .map(|name| {
+                    Field::builder(name, FieldType::int())
+                        .build()
+                        .expect("node key field should build")
+                })
+                .collect(),
+        )
+        .attribute(ModelAttribute::Id(
+            ModelPrimaryKeyAttribute::builder()
+                .fields(vec!["tenant_id".into(), "id".into()])
+                .build()
+                .expect("compound primary key should build"),
+        ));
+    for name in backlinks {
+        node = node.field(
+            Field::builder(*name, FieldType::relation_many("edge"))
+                .build()
+                .expect("backlink should build"),
+        );
+    }
+
+    let mut edge = Model::builder("edge").field(
+        Field::builder("id", FieldType::int())
+            .attribute(Attribute::Id)
+            .build()
+            .expect("edge id should build"),
+    );
+    for name in forward_relations {
+        // Column declaration order intentionally differs from relation metadata order.
+        for column in [format!("{name}_id"), format!("{name}_tenant_id")] {
+            edge = edge.field(
+                Field::builder(column, FieldType::int())
+                    .build()
+                    .expect("foreign key field should build"),
+            );
+        }
+        edge = edge.field(
+            Field::builder(*name, FieldType::relation("node", false, false))
+                .attribute(Attribute::Relation(
+                    RelationAttribute::builder()
+                        .fields(vec![format!("{name}_tenant_id"), format!("{name}_id")])
+                        .references(vec!["tenant_id".into(), "id".into()])
+                        .build()
+                        .expect("relation metadata should build"),
+                ))
+                .build()
+                .expect("forward relation should build"),
+        );
+    }
+
+    (
+        node.build().expect("node model should build"),
+        edge.build().expect("edge model should build"),
+    )
+}
 
 fn test_schema() -> Schema {
     Schema::builder()
@@ -72,6 +137,153 @@ fn relation_schema() -> Schema {
         ])
         .build()
         .expect("relation schema should build")
+}
+
+fn id_selection(model: &'static str) -> QuerySelection {
+    QuerySelection {
+        model,
+        scalar_fields: vec!["id"],
+        relations: Vec::new(),
+        filter: None,
+        order_by: Vec::new(),
+        skip: None,
+        limit: None,
+    }
+}
+
+#[test]
+fn compiles_inferred_compound_relation_includes_and_mutation_filters_for_both_flavors() {
+    let (node, edge) = compound_relation_models(&["outgoing"], &["source"]);
+    let schema = Schema::builder()
+        .models(vec![node, edge])
+        .build()
+        .expect("single reverse relation schema should build");
+    let filter = QueryFilter::relation(
+        "outgoing",
+        QueryFilter::eq("id", QueryFilterValue::value(10_i64)),
+    );
+    let selection = QuerySelection {
+        relations: vec![QueryRelationSelection {
+            field: "outgoing",
+            selection: id_selection("edge"),
+        }],
+        filter: Some(filter.clone()),
+        ..id_selection("node")
+    };
+    let variables = QueryVariables::new();
+
+    for (flavor, first, second) in [
+        (SqliteFamilyFlavor::Native, "?1", "?2"),
+        (
+            SqliteFamilyFlavor::D1,
+            "CAST(?1 AS INTEGER)",
+            "CAST(?2 AS INTEGER)",
+        ),
+    ] {
+        let query = compile_query_with_flavor(&schema, &selection, &variables, flavor)
+            .expect("inferred relation query should compile");
+        let sql = query.sql();
+        for predicate in [
+            r#"FROM "edge" AS "t1" WHERE "t1"."source_tenant_id" = "t0"."tenant_id" AND "t1"."source_id" = "t0"."id""#.to_owned(),
+            format!(r#"EXISTS (SELECT 1 FROM "edge" AS "t2" WHERE "t2"."source_tenant_id" = "t0"."tenant_id" AND "t2"."source_id" = "t0"."id" AND "t2"."id" = {first})"#),
+        ] {
+            assert!(
+                sql.contains(&predicate),
+                "{flavor:?}: missing {predicate} in {sql}"
+            );
+        }
+        assert_eq!(query.bindings(), &[BindingValue::Int(10)]);
+
+        let update = compile_update_many_with_flavor(
+            &schema,
+            "node",
+            &UpdateValues::from_values(vec![("id", UpdateValue::from(3_i64))]),
+            Some(&filter),
+            &variables,
+            flavor,
+        )
+        .expect("inferred relation update filter should compile");
+        assert_eq!(
+            update.sql(),
+            format!(
+                r#"UPDATE "node" AS "t0" SET "id" = {first} WHERE EXISTS (SELECT 1 FROM "edge" AS "t1" WHERE "t1"."source_tenant_id" = "t0"."tenant_id" AND "t1"."source_id" = "t0"."id" AND "t1"."id" = {second})"#
+            ),
+            "{flavor:?}"
+        );
+        assert_eq!(
+            update.bindings(),
+            &[BindingValue::Int(3), BindingValue::Int(10)]
+        );
+
+        let delete =
+            compile_delete_many_with_flavor(&schema, "node", Some(&filter), &variables, flavor)
+                .expect("inferred relation delete filter should compile");
+        assert_eq!(
+            delete.sql(),
+            format!(
+                r#"DELETE FROM "node" AS "t0" WHERE EXISTS (SELECT 1 FROM "edge" AS "t1" WHERE "t1"."source_tenant_id" = "t0"."tenant_id" AND "t1"."source_id" = "t0"."id" AND "t1"."id" = {first})"#
+            ),
+            "{flavor:?}"
+        );
+        assert_eq!(delete.bindings(), &[BindingValue::Int(10)]);
+    }
+}
+
+#[test]
+fn compiles_multiple_explicit_forward_relations_for_both_flavors() {
+    let (node, edge) = compound_relation_models(&[], &["source", "target"]);
+    let schema = Schema::builder()
+        .models(vec![node, edge])
+        .build()
+        .expect("multiple forward relations without backlinks should build");
+    let selection = QuerySelection {
+        relations: ["source", "target"]
+            .into_iter()
+            .map(|field| QueryRelationSelection {
+                field,
+                selection: id_selection("node"),
+            })
+            .collect(),
+        filter: Some(QueryFilter::And(vec![
+            QueryFilter::relation(
+                "source",
+                QueryFilter::eq("id", QueryFilterValue::value(1_i64)),
+            ),
+            QueryFilter::relation(
+                "target",
+                QueryFilter::eq("id", QueryFilterValue::value(2_i64)),
+            ),
+        ])),
+        ..id_selection("edge")
+    };
+
+    for (flavor, first, second) in [
+        (SqliteFamilyFlavor::Native, "?1", "?2"),
+        (
+            SqliteFamilyFlavor::D1,
+            "CAST(?1 AS INTEGER)",
+            "CAST(?2 AS INTEGER)",
+        ),
+    ] {
+        let query = compile_query_with_flavor(&schema, &selection, &QueryVariables::new(), flavor)
+            .expect("explicit relation query should compile");
+        let sql = query.sql();
+        for predicate in [
+            r#"FROM "node" AS "t1" WHERE "t1"."tenant_id" = "t0"."source_tenant_id" AND "t1"."id" = "t0"."source_id" LIMIT 1"#.to_owned(),
+            r#"FROM "node" AS "t2" WHERE "t2"."tenant_id" = "t0"."target_tenant_id" AND "t2"."id" = "t0"."target_id" LIMIT 1"#.to_owned(),
+            format!(r#"EXISTS (SELECT 1 FROM "node" AS "t3" WHERE "t3"."tenant_id" = "t0"."source_tenant_id" AND "t3"."id" = "t0"."source_id" AND "t3"."id" = {first})"#),
+            format!(r#"EXISTS (SELECT 1 FROM "node" AS "t4" WHERE "t4"."tenant_id" = "t0"."target_tenant_id" AND "t4"."id" = "t0"."target_id" AND "t4"."id" = {second})"#),
+        ] {
+            assert!(
+                sql.contains(&predicate),
+                "{flavor:?}: missing {predicate} in {sql}"
+            );
+        }
+        assert_eq!(
+            query.bindings(),
+            &[BindingValue::Int(1), BindingValue::Int(2)]
+        );
+    }
 }
 
 #[test]

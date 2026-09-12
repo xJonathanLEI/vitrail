@@ -495,7 +495,7 @@ impl<D: Dialect> Model<D> {
             }
 
             let Some(relation) = field.relation() else {
-                self.validate_inferred_relation_cardinality(schema, field, errors);
+                self.validate_inferred_relation(schema, field, errors);
                 continue;
             };
 
@@ -661,7 +661,7 @@ impl<D: Dialect> Model<D> {
         }
     }
 
-    fn validate_inferred_relation_cardinality(
+    fn validate_inferred_relation(
         &self,
         schema: &Schema<D>,
         field: &Field<D>,
@@ -672,15 +672,25 @@ impl<D: Dialect> Model<D> {
             Resolution::NotFound | Resolution::Ambiguous(_) => return,
         };
 
-        let Some(reverse_field) = target_model.fields.iter().find(|candidate| {
-            candidate.ty.name().eq_ignore_ascii_case(&self.name) && candidate.relation().is_some()
-        }) else {
-            return;
+        let reverse_field = match self.infer_reverse_relation(field, target_model) {
+            Ok(Some(reverse_field)) => reverse_field,
+            Ok(None) => return,
+            Err(message) => {
+                errors.push(ValidationError::new(
+                    ValidationLocation::FieldType {
+                        model: self.name.clone(),
+                        field: field.name.clone(),
+                        ty: field.ty.name().to_owned(),
+                    },
+                    message,
+                ));
+                return;
+            }
         };
 
         let reverse_relation = reverse_field
             .relation()
-            .expect("reverse relation existence checked above");
+            .expect("inferred reverse field has explicit relation metadata");
 
         if target_model.has_unique_constraint_on_fields(reverse_relation.fields())
             && (!field.ty.is_optional() || field.ty.is_many())
@@ -729,6 +739,36 @@ impl<D: Dialect> Model<D> {
 
     pub fn field_named(&self, name: &str) -> Option<&Field<D>> {
         self.fields.iter().find(|field| field.name == name)
+    }
+
+    #[doc(hidden)]
+    pub fn infer_reverse_relation<'a>(
+        &self,
+        field: &Field<D>,
+        target_model: &'a Model<D>,
+    ) -> Result<Option<&'a Field<D>>, String> {
+        let mut candidates = target_model.fields.iter().filter(|candidate| {
+            candidate.ty.name().eq_ignore_ascii_case(&self.name) && candidate.relation().is_some()
+        });
+
+        let Some(first) = candidates.next() else {
+            return Ok(None);
+        };
+        let Some(second) = candidates.next() else {
+            return Ok(Some(first));
+        };
+
+        let candidate_names = [first, second]
+            .into_iter()
+            .chain(candidates)
+            .map(|candidate| format!("`{}.{}`", target_model.name, candidate.name))
+            .collect::<Vec<_>>()
+            .join(", ");
+
+        Err(format!(
+            "ambiguous relation back-link field `{}.{}`; multiple relations on `{}` reference `{}`: {}; inference requires exactly one matching relation",
+            self.name, field.name, target_model.name, self.name, candidate_names
+        ))
     }
 }
 

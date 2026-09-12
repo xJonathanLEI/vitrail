@@ -79,6 +79,8 @@ schema! {
 }
 ```
 
+Backlink inference requires a single matching explicit reverse relation on the target model; all backends reject multiple candidates. Field names do not pair relations, and named relation pairing is not currently supported. Multiple explicit forward relations to the same model remain supported.
+
 ### Typed D1 batches
 
 `VitrailClient::batch` queues a fixed set of statements for one Cloudflare D1 `batch()` call. D1 executes the statements atomically and in order; the callback only builds the batch and is not an interactive transaction.

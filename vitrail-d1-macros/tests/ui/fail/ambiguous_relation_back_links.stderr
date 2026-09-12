@@ -1,0 +1,11 @@
+error: ambiguous relation back-link field `node.outgoing`; multiple relations on `edge` reference `node`: `edge.source`, `edge.target`; inference requires exactly one matching relation
+  --> tests/ui/fail/ambiguous_relation_back_links.rs:10:18
+   |
+10 |         outgoing edge[]
+   |                  ^^^^
+
+error: ambiguous relation back-link field `node.incoming`; multiple relations on `edge` reference `node`: `edge.source`, `edge.target`; inference requires exactly one matching relation
+  --> tests/ui/fail/ambiguous_relation_back_links.rs:11:18
+   |
+11 |         incoming edge[]
+   |                  ^^^^

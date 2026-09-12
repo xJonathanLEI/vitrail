@@ -299,21 +299,14 @@ fn resolve_filter_values(
     }
 }
 
-fn model_names_match(left: &str, right: &str) -> bool {
-    left.eq_ignore_ascii_case(right)
-}
-
 fn infer_relation_fields<'a>(
     model: &'a Model,
     field: &'a Field,
     target_model: &'a Model,
 ) -> Result<(Vec<&'a str>, Vec<&'a str>), CompileError> {
-    let reverse_relation = target_model
-        .fields()
-        .iter()
-        .find(|candidate| {
-            model_names_match(candidate.ty().name(), model.name()) && candidate.relation().is_some()
-        })
+    let reverse_relation = model
+        .infer_reverse_relation(field, target_model)
+        .map_err(schema_error)?
         .ok_or_else(|| {
             schema_error(format!(
                 "could not infer relation metadata for `{}.{}`",
