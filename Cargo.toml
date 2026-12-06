@@ -24,7 +24,7 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "0.0.16"
+version = "0.0.17"
 repository = "https://github.com/xJonathanLEI/vitrail"
 
 [workspace.dependencies]
@@ -45,15 +45,15 @@ trybuild = "1.0.116"
 url = "2.5.8"
 uuid = "1.23.0"
 worker = { version = "=0.8.5", features = ["d1"] }
-vitrail-core = { version = "0.0.16", path = "./vitrail-core" }
-vitrail-d1-core = { version = "0.0.16", path = "./vitrail-d1-core" }
-vitrail-d1-macros = { version = "0.0.16", path = "./vitrail-d1-macros" }
-vitrail-d1 = { version = "0.0.16", path = "./vitrail-d1" }
-vitrail-macros-core = { version = "0.0.16", path = "./vitrail-macros-core" }
-vitrail-pg-core = { version = "0.0.16", path = "./vitrail-pg-core" }
-vitrail-pg-macros = { version = "0.0.16", path = "./vitrail-pg-macros" }
-vitrail-pg = { version = "0.0.16", path = "./vitrail-pg" }
-vitrail-sqlite-core = { version = "0.0.16", path = "./vitrail-sqlite-core" }
-vitrail-sqlite-dialect = { version = "0.0.16", path = "./vitrail-sqlite-dialect" }
-vitrail-sqlite-macros = { version = "0.0.16", path = "./vitrail-sqlite-macros" }
-vitrail-sqlite = { version = "0.0.16", path = "./vitrail-sqlite" }
+vitrail-core = { version = "0.0.17", path = "./vitrail-core" }
+vitrail-d1-core = { version = "0.0.17", path = "./vitrail-d1-core" }
+vitrail-d1-macros = { version = "0.0.17", path = "./vitrail-d1-macros" }
+vitrail-d1 = { version = "0.0.17", path = "./vitrail-d1" }
+vitrail-macros-core = { version = "0.0.17", path = "./vitrail-macros-core" }
+vitrail-pg-core = { version = "0.0.17", path = "./vitrail-pg-core" }
+vitrail-pg-macros = { version = "0.0.17", path = "./vitrail-pg-macros" }
+vitrail-pg = { version = "0.0.17", path = "./vitrail-pg" }
+vitrail-sqlite-core = { version = "0.0.17", path = "./vitrail-sqlite-core" }
+vitrail-sqlite-dialect = { version = "0.0.17", path = "./vitrail-sqlite-dialect" }
+vitrail-sqlite-macros = { version = "0.0.17", path = "./vitrail-sqlite-macros" }
+vitrail-sqlite = { version = "0.0.17", path = "./vitrail-sqlite" }
