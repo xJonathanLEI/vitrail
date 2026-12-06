@@ -207,7 +207,7 @@ impl<D: Dialect> Schema<D> {
         let mut matches = Vec::new();
 
         for model in &self.models {
-            if requested == model.name || requested == model.name.to_upper_camel_case() {
+            if requested == model.name || requested == model.upper_camel_name {
                 matches.push(model);
             }
         }
@@ -264,6 +264,7 @@ impl<D: Dialect> SchemaBuilder<D> {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Model<D: Dialect> {
     name: String,
+    upper_camel_name: String,
     fields: Vec<Field<D>>,
     attributes: Vec<ModelAttribute<D>>,
 }
@@ -810,6 +811,7 @@ impl<D: Dialect> ModelBuilder<D> {
 
     pub fn build(self) -> Result<Model<D>, ValidationErrors> {
         let model = Model {
+            upper_camel_name: self.name.to_upper_camel_case(),
             name: self.name,
             fields: self.fields,
             attributes: self.attributes,
