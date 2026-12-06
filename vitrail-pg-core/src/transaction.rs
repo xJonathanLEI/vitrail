@@ -101,7 +101,9 @@ impl VitrailTransaction {
         );
 
         let executor: &dyn PgExecutor = self;
-        executor.execute(sqlx::query(&sql)).await?;
+        executor
+            .execute(sqlx::query(sqlx::AssertSqlSafe(sql)))
+            .await?;
         Ok(())
     }
 

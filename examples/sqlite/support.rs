@@ -18,7 +18,9 @@ fn initialize_connection<'connection>(
             .await?;
 
         if !migration_sql.trim().is_empty() {
-            (&mut *connection).execute(migration_sql.as_str()).await?;
+            (&mut *connection)
+                .execute(sqlx::raw_sql(sqlx::AssertSqlSafe(migration_sql)))
+                .await?;
         }
 
         Ok(())

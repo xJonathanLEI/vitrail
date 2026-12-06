@@ -177,7 +177,7 @@ impl fmt::Debug for VitrailTransaction {
 impl SqliteExecutor for VitrailTransaction {
     fn fetch_all<'a>(
         &'a self,
-        query: SqlxQuery<'a, Sqlite, SqliteArguments<'a>>,
+        query: SqlxQuery<'a, Sqlite, SqliteArguments>,
     ) -> BoxFuture<'a, Result<Vec<SqliteRow>, sqlx::Error>> {
         Box::pin(async move {
             let mut guard = self.transaction.lock().await;
@@ -188,7 +188,7 @@ impl SqliteExecutor for VitrailTransaction {
 
     fn fetch_optional<'a>(
         &'a self,
-        query: SqlxQuery<'a, Sqlite, SqliteArguments<'a>>,
+        query: SqlxQuery<'a, Sqlite, SqliteArguments>,
     ) -> BoxFuture<'a, Result<Option<SqliteRow>, sqlx::Error>> {
         Box::pin(async move {
             let mut guard = self.transaction.lock().await;
@@ -199,7 +199,7 @@ impl SqliteExecutor for VitrailTransaction {
 
     fn fetch_one<'a>(
         &'a self,
-        query: SqlxQuery<'a, Sqlite, SqliteArguments<'a>>,
+        query: SqlxQuery<'a, Sqlite, SqliteArguments>,
     ) -> BoxFuture<'a, Result<SqliteRow, sqlx::Error>> {
         Box::pin(async move {
             let mut guard = self.transaction.lock().await;
@@ -210,7 +210,7 @@ impl SqliteExecutor for VitrailTransaction {
 
     fn execute<'a>(
         &'a self,
-        query: SqlxQuery<'a, Sqlite, SqliteArguments<'a>>,
+        query: SqlxQuery<'a, Sqlite, SqliteArguments>,
     ) -> BoxFuture<'a, Result<SqliteQueryResult, sqlx::Error>> {
         Box::pin(async move {
             let mut guard = self.transaction.lock().await;

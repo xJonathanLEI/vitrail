@@ -408,7 +408,10 @@ where
                 &self.variables,
             )?;
             let result = executor
-                .execute(bind_update(sqlx::query(&sql), &bindings))
+                .execute(bind_update(
+                    sqlx::query(sqlx::AssertSqlSafe(sql)),
+                    &bindings,
+                ))
                 .await?;
             Ok(result.rows_affected())
         })

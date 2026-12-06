@@ -45,15 +45,18 @@ impl TestDatabase {
                 )
             });
 
-        sqlx::query(format!(r#"CREATE DATABASE "{}""#, database_name).as_str())
-            .execute(&mut admin)
-            .await
-            .unwrap_or_else(|error| {
-                panic!(
-                    "should create temporary postgres test database {database_name}: {error}\n{}",
-                    postgres_test_setup_help(&base_url)
-                )
-            });
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            r#"CREATE DATABASE "{}""#,
+            database_name
+        )))
+        .execute(&mut admin)
+        .await
+        .unwrap_or_else(|error| {
+            panic!(
+                "should create temporary postgres test database {database_name}: {error}\n{}",
+                postgres_test_setup_help(&base_url)
+            )
+        });
 
         Self {
             admin_database_url,
@@ -72,25 +75,25 @@ impl TestDatabase {
             .expect("should connect to postgres admin database for cleanup");
 
         sqlx::query(
-            format!(
-                r#"
+            r#"
 SELECT pg_terminate_backend(pid)
 FROM pg_stat_activity
-WHERE datname = '{database_name}'
+WHERE datname = $1
   AND pid <> pg_backend_pid()
 "#,
-                database_name = self.database_name,
-            )
-            .as_str(),
         )
+        .bind(&self.database_name)
         .execute(&mut admin)
         .await
         .expect("should terminate temporary postgres test database connections");
 
-        sqlx::query(format!(r#"DROP DATABASE "{}""#, self.database_name).as_str())
-            .execute(&mut admin)
-            .await
-            .expect("should drop temporary postgres test database");
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            r#"DROP DATABASE "{}""#,
+            self.database_name
+        )))
+        .execute(&mut admin)
+        .await
+        .expect("should drop temporary postgres test database");
     }
 }
 
@@ -157,7 +160,7 @@ pub(super) async fn apply_sql_script(database_url: &str, sql: &str) {
         statement.push_str(line);
 
         if line.trim_end().ends_with(';') {
-            sqlx::query(&statement)
+            sqlx::query(sqlx::AssertSqlSafe(statement.as_str()))
                 .execute(&pool)
                 .await
                 .unwrap_or_else(|error| {

@@ -363,14 +363,14 @@ impl PostgresMigrator {
 }
 
 async fn ensure_migration_table(pool: &PgPool) -> Result<(), MigratorError> {
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         r#"
 CREATE TABLE IF NOT EXISTS "{POSTGRES_MIGRATION_HISTORY_TABLE_NAME}" (
     "name" TEXT PRIMARY KEY,
     "applied_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 )
 "#
-    ))
+    )))
     .execute(pool)
     .await?;
 
@@ -378,13 +378,13 @@ CREATE TABLE IF NOT EXISTS "{POSTGRES_MIGRATION_HISTORY_TABLE_NAME}" (
 }
 
 async fn fetch_applied_migration_names(pool: &PgPool) -> Result<Vec<String>, MigratorError> {
-    let rows = sqlx::query(&format!(
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         r#"
 SELECT "name"
 FROM "{POSTGRES_MIGRATION_HISTORY_TABLE_NAME}"
 ORDER BY "name"
 "#
-    ))
+    )))
     .fetch_all(pool)
     .await?;
 
@@ -398,12 +398,12 @@ async fn record_applied_migration(
     pool: &PgPool,
     migration_name: &str,
 ) -> Result<(), MigratorError> {
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         r#"
 INSERT INTO "{POSTGRES_MIGRATION_HISTORY_TABLE_NAME}" ("name")
 VALUES ($1)
 "#
-    ))
+    )))
     .bind(migration_name)
     .execute(pool)
     .await?;
@@ -428,7 +428,9 @@ async fn execute_sql_script_url(database_url: &str, sql: &str) -> Result<(), Mig
 }
 
 async fn execute_sql_script(pool: &PgPool, sql: &str) -> Result<(), MigratorError> {
-    sqlx::raw_sql(sql).execute(pool).await?;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+        .execute(pool)
+        .await?;
     Ok(())
 }
 
@@ -446,9 +448,12 @@ impl ShadowDatabase {
         let database_url = replace_database_name(database_url, &database_name)?;
 
         let mut admin = PgConnection::connect(&admin_database_url).await?;
-        sqlx::query(format!(r#"CREATE DATABASE "{}""#, database_name).as_str())
-            .execute(&mut admin)
-            .await?;
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            r#"CREATE DATABASE "{}""#,
+            database_name
+        )))
+        .execute(&mut admin)
+        .await?;
 
         Ok(Self {
             admin_database_url,
@@ -465,17 +470,14 @@ impl ShadowDatabase {
         let mut admin = PgConnection::connect(&self.admin_database_url).await?;
 
         sqlx::query(
-            format!(
-                r#"
+            r#"
 SELECT pg_terminate_backend(pid)
 FROM pg_stat_activity
-WHERE datname = '{database_name}'
+WHERE datname = $1
   AND pid <> pg_backend_pid()
 "#,
-                database_name = self.database_name,
-            )
-            .as_str(),
         )
+        .bind(&self.database_name)
         .execute(&mut admin)
         .await
         .map_err(|source| MigratorError::CleanupFailed {
@@ -483,13 +485,16 @@ WHERE datname = '{database_name}'
             source,
         })?;
 
-        sqlx::query(format!(r#"DROP DATABASE "{}""#, self.database_name).as_str())
-            .execute(&mut admin)
-            .await
-            .map_err(|source| MigratorError::CleanupFailed {
-                database_name: self.database_name.clone(),
-                source,
-            })?;
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            r#"DROP DATABASE "{}""#,
+            self.database_name
+        )))
+        .execute(&mut admin)
+        .await
+        .map_err(|source| MigratorError::CleanupFailed {
+            database_name: self.database_name.clone(),
+            source,
+        })?;
 
         Ok(())
     }

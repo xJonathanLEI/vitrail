@@ -333,14 +333,14 @@ async fn connect_shadow_database() -> Result<SqliteConnection, MigratorError> {
 }
 
 async fn ensure_migration_table(connection: &mut SqliteConnection) -> Result<(), MigratorError> {
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         r#"
 CREATE TABLE IF NOT EXISTS "{SQLITE_MIGRATION_HISTORY_TABLE_NAME}" (
     "name" TEXT PRIMARY KEY,
     "applied_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 )
 "#
-    ))
+    )))
     .execute(&mut *connection)
     .await?;
 
@@ -350,13 +350,13 @@ CREATE TABLE IF NOT EXISTS "{SQLITE_MIGRATION_HISTORY_TABLE_NAME}" (
 async fn fetch_applied_migration_names(
     connection: &mut SqliteConnection,
 ) -> Result<Vec<String>, MigratorError> {
-    let rows = sqlx::query(&format!(
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         r#"
 SELECT "name"
 FROM "{SQLITE_MIGRATION_HISTORY_TABLE_NAME}"
 ORDER BY "name"
 "#
-    ))
+    )))
     .fetch_all(&mut *connection)
     .await?;
 
@@ -370,12 +370,12 @@ async fn record_applied_migration(
     connection: &mut SqliteConnection,
     migration_name: &str,
 ) -> Result<(), MigratorError> {
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         r#"
 INSERT INTO "{SQLITE_MIGRATION_HISTORY_TABLE_NAME}" ("name")
 VALUES (?1)
 "#
-    ))
+    )))
     .bind(migration_name)
     .execute(&mut *connection)
     .await?;
@@ -391,6 +391,8 @@ async fn execute_sql_script(
         return Ok(());
     }
 
-    sqlx::raw_sql(sql).execute(&mut *connection).await?;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+        .execute(&mut *connection)
+        .await?;
     Ok(())
 }

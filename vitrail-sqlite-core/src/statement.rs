@@ -7,9 +7,9 @@ pub(crate) fn map_compile_error(error: CompileError) -> sqlx::Error {
 }
 
 pub(crate) fn bind_statement<'q>(
-    mut query: SqlxQuery<'q, Sqlite, SqliteArguments<'q>>,
+    mut query: SqlxQuery<'q, Sqlite, SqliteArguments>,
     bindings: &'q [BindingValue],
-) -> SqlxQuery<'q, Sqlite, SqliteArguments<'q>> {
+) -> SqlxQuery<'q, Sqlite, SqliteArguments> {
     for binding in bindings {
         query = match binding {
             BindingValue::Null => query.bind(Option::<i64>::None),

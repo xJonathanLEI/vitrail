@@ -416,7 +416,7 @@ where
 
         let mut transaction = connection.begin().await?;
 
-        sqlx::raw_sql(migration_sql)
+        sqlx::raw_sql(sqlx::AssertSqlSafe(migration_sql))
             .execute(&mut *transaction)
             .await?;
 

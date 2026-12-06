@@ -19,6 +19,6 @@ vitrail-pg-core.workspace = true
 [dev-dependencies]
 chrono.workspace = true
 quote.workspace = true
-sqlx = { workspace = true, features = ["postgres", "runtime-tokio-rustls", "chrono", "json", "rust_decimal", "uuid"] }
+sqlx = { workspace = true, features = ["postgres", "runtime-tokio", "tls-rustls-ring-webpki", "chrono", "json", "rust_decimal", "uuid"] }
 trybuild.workspace = true
 vitrail-pg-core.workspace = true

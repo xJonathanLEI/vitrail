@@ -22,22 +22,22 @@ use sqlx::{Sqlite, query::Query as SqlxQuery};
 pub trait SqliteExecutor: private::Sealed + Send + Sync {
     fn fetch_all<'a>(
         &'a self,
-        query: SqlxQuery<'a, Sqlite, SqliteArguments<'a>>,
+        query: SqlxQuery<'a, Sqlite, SqliteArguments>,
     ) -> futures_util::future::BoxFuture<'a, Result<Vec<SqliteRow>, sqlx::Error>>;
 
     fn fetch_optional<'a>(
         &'a self,
-        query: SqlxQuery<'a, Sqlite, SqliteArguments<'a>>,
+        query: SqlxQuery<'a, Sqlite, SqliteArguments>,
     ) -> futures_util::future::BoxFuture<'a, Result<Option<SqliteRow>, sqlx::Error>>;
 
     fn fetch_one<'a>(
         &'a self,
-        query: SqlxQuery<'a, Sqlite, SqliteArguments<'a>>,
+        query: SqlxQuery<'a, Sqlite, SqliteArguments>,
     ) -> futures_util::future::BoxFuture<'a, Result<SqliteRow, sqlx::Error>>;
 
     fn execute<'a>(
         &'a self,
-        query: SqlxQuery<'a, Sqlite, SqliteArguments<'a>>,
+        query: SqlxQuery<'a, Sqlite, SqliteArguments>,
     ) -> futures_util::future::BoxFuture<'a, Result<SqliteQueryResult, sqlx::Error>>;
 }
 
@@ -47,28 +47,28 @@ impl private::Sealed for transaction::VitrailTransaction {}
 impl SqliteExecutor for SqlitePool {
     fn fetch_all<'a>(
         &'a self,
-        query: SqlxQuery<'a, Sqlite, SqliteArguments<'a>>,
+        query: SqlxQuery<'a, Sqlite, SqliteArguments>,
     ) -> futures_util::future::BoxFuture<'a, Result<Vec<SqliteRow>, sqlx::Error>> {
         Box::pin(async move { query.fetch_all(self).await })
     }
 
     fn fetch_optional<'a>(
         &'a self,
-        query: SqlxQuery<'a, Sqlite, SqliteArguments<'a>>,
+        query: SqlxQuery<'a, Sqlite, SqliteArguments>,
     ) -> futures_util::future::BoxFuture<'a, Result<Option<SqliteRow>, sqlx::Error>> {
         Box::pin(async move { query.fetch_optional(self).await })
     }
 
     fn fetch_one<'a>(
         &'a self,
-        query: SqlxQuery<'a, Sqlite, SqliteArguments<'a>>,
+        query: SqlxQuery<'a, Sqlite, SqliteArguments>,
     ) -> futures_util::future::BoxFuture<'a, Result<SqliteRow, sqlx::Error>> {
         Box::pin(async move { query.fetch_one(self).await })
     }
 
     fn execute<'a>(
         &'a self,
-        query: SqlxQuery<'a, Sqlite, SqliteArguments<'a>>,
+        query: SqlxQuery<'a, Sqlite, SqliteArguments>,
     ) -> futures_util::future::BoxFuture<'a, Result<SqliteQueryResult, sqlx::Error>> {
         Box::pin(async move { query.execute(self).await })
     }

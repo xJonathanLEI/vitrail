@@ -359,7 +359,10 @@ where
                 T::returning_fields(),
             )?;
             let row = executor
-                .fetch_one(bind_insert(sqlx::query(&sql), &bindings))
+                .fetch_one(bind_insert(
+                    sqlx::query(sqlx::AssertSqlSafe(sql)),
+                    &bindings,
+                ))
                 .await?;
 
             T::from_row(&row, T::model_name())

@@ -145,7 +145,7 @@ async fn table_row_count(database_url: &str, table_name: &str) -> i64 {
         .expect("should connect to postgres");
 
     let sql = format!(r#"SELECT COUNT(*)::bigint FROM "{table_name}""#);
-    let count: i64 = sqlx::query_scalar(&sql)
+    let count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .fetch_one(&pool)
         .await
         .expect("should count rows");

@@ -127,7 +127,10 @@ where
                 &self.variables,
             )?;
             let result = executor
-                .execute(bind_delete(sqlx::query(&sql), &bindings))
+                .execute(bind_delete(
+                    sqlx::query(sqlx::AssertSqlSafe(sql)),
+                    &bindings,
+                ))
                 .await?;
             Ok(result.rows_affected())
         })

@@ -689,7 +689,10 @@ where
             let selection = self.selection();
             let (sql, bindings) = build_query_sql(S::schema(), &selection, &self.variables)?;
             let rows = executor
-                .fetch_all(bind_statement(sqlx::query(&sql), &bindings))
+                .fetch_all(bind_statement(
+                    sqlx::query(sqlx::AssertSqlSafe(sql)),
+                    &bindings,
+                ))
                 .await?;
             let mut values = Vec::with_capacity(rows.len());
             let root_prefix = selection.model;
@@ -712,7 +715,10 @@ where
 
             let (sql, bindings) = build_query_sql(S::schema(), &selection, &self.variables)?;
             let row = executor
-                .fetch_optional(bind_statement(sqlx::query(&sql), &bindings))
+                .fetch_optional(bind_statement(
+                    sqlx::query(sqlx::AssertSqlSafe(sql)),
+                    &bindings,
+                ))
                 .await?;
             let root_prefix = selection.model;
 

@@ -65,7 +65,7 @@ pub(super) async fn apply_sql_script(database_url: &str, sql: &str) {
         .await
         .expect("should enable SQLite foreign keys");
 
-    sqlx::raw_sql(sql)
+    sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
         .execute(&mut connection)
         .await
         .unwrap_or_else(|error| panic!("should execute SQLite migration script: {error}\n{sql}"));
