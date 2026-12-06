@@ -180,7 +180,13 @@ jobs:
           CARGO_TERM_COLOR: "always"
           VITRAIL_POSTGRES_URL: "postgres://postgres:postgres@127.0.0.1:5432/vitrail"
         run: |
-          cargo nextest run
+          cargo nextest run -E 'not binary(=ui)'
+
+      # trybuild compares rustc diagnostics verbatim, including macro expansion notes.
+      - name: "Check compiler diagnostic snapshots"
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal
+          cargo +1.98.1 nextest run -E 'binary(=ui)'
 
       - name: "Run SQLite examples"
         run: |
